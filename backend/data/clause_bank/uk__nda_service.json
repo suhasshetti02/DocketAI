@@ -1,0 +1,75 @@
+{
+  "_note": "Starter clause bank for guided drafting — requires legal review before execution.",
+  "jurisdiction": "uk",
+  "domain": "nda_service",
+  "version": "1.0",
+  "title": "Non-Disclosure and Services Agreement",
+  "preamble": "This Agreement is entered into between {party_a} (Disclosing Party) and {party_b} (Receiving Party), each a \"party\" and together the \"parties\".",
+  "clauses": [
+    {
+      "id": "scope",
+      "heading": "Scope of Services",
+      "checklistItem": "Scope of Services",
+      "template": "The services to be provided are: {scope}. Any change to the scope of services or deliverables shall be made only by a written change order signed by both parties that specifies the adjustments to price, timelines and acceptance criteria."
+    },
+    {
+      "id": "confidentiality",
+      "heading": "Confidentiality",
+      "checklistItem": "Confidentiality",
+      "template": "Each party shall keep the other party's confidential information confidential, shall use it only for performing this Agreement, and shall not disclose it to any third party except to its employees and advisers who need to know it and are bound by equivalent duties. This obligation is mutual and survives for {confidentiality_years} years after termination of this Agreement. It does not apply to information that is in the public domain, was already known to the recipient, is independently developed by the recipient, or is required to be disclosed by law, court order or a regulator."
+    },
+    {
+      "id": "payment",
+      "heading": "Payment Terms",
+      "checklistItem": "Payment Terms",
+      "template": "{party_a} shall pay all undisputed invoices issued by {party_b} within 30 days of receipt. A party disputing an invoice shall give written notice of the dispute, with reasons, within 10 business days of receipt, and only the disputed portion may be held pending good-faith resolution. {party_b} may suspend the services if undisputed sums remain unpaid after written cure notice."
+    },
+    {
+      "id": "data-protection",
+      "heading": "Data Protection",
+      "checklistItem": "Data Protection",
+      "template": "Each party shall handle personal data only for lawful purposes connected with this Agreement and in accordance with the UK GDPR and the Data Protection Act 2018, after giving prior written notice and obtaining verifiable consent where required. Each party shall maintain reasonable security safeguards, shall not engage sub-processors except under written terms of equivalent protection, and shall delete or return all personal data when this Agreement ends."
+    },
+    {
+      "id": "term",
+      "heading": "Term and Termination",
+      "checklistItem": "Term & Termination",
+      "template": "This Agreement commences on the date of signing and continues for an initial term of {term} months. Auto-renewal is {auto_renew}. {renewal_sentence} Either party may terminate this Agreement by giving the other party 30 days prior written notice."
+    },
+    {
+      "id": "indemnification",
+      "heading": "Indemnification",
+      "checklistItem": "Indemnification",
+      "template": "Each party shall indemnify the other against third-party claims to the extent caused by its own proven fault or breach of this Agreement. Each such indemnity is subject to the aggregate liability cap set out in the Limitation of Liability clause."
+    },
+    {
+      "id": "liability",
+      "heading": "Limitation of Liability",
+      "checklistItem": "Limitation of Liability",
+      "template": "Nothing in this Agreement excludes or limits liability for death or personal injury caused by negligence, or for fraud. Subject to that, each party's total aggregate liability arising under or in connection with this Agreement, whether in contract, tort (including negligence) or otherwise, shall not exceed the total fees paid in the preceding {liability_cap_months} months, and neither party shall be liable to the other for any indirect or consequential loss."
+    },
+    {
+      "id": "return",
+      "heading": "Return or Destruction of Materials",
+      "checklistItem": "Return/Destruction of Materials on Termination",
+      "template": "Within 15 days of termination or expiry of this Agreement, or earlier on written request, each party shall return or destroy all Confidential Materials of the other party and confirm in writing that it has done so."
+    },
+    {
+      "id": "governing-law",
+      "heading": "Governing Law",
+      "checklistItem": "Governing Law (England & Wales / Scotland / NI)",
+      "template": "This Agreement and any non-contractual obligations arising from it shall be governed by the laws of England and Wales."
+    },
+    {
+      "id": "dispute-resolution",
+      "heading": "Dispute Resolution",
+      "checklistItem": "Dispute Resolution",
+      "variantKey": "dispute_method",
+      "template": "Any dispute arising out of or in connection with this Agreement shall be finally resolved by arbitration under the Arbitration Act 1996, before a sole arbitrator appointed by mutual agreement of the parties and seated in England and Wales. The courts of England and Wales shall have supervisory jurisdiction over the arbitration.",
+      "templateVariants": {
+        "mediation": "The parties shall first try to resolve any dispute arising out of or in connection with this Agreement by mediation. If the dispute is not resolved by mediation, it shall be finally resolved by arbitration under the Arbitration Act 1996, before a sole arbitrator seated in England and Wales. The courts of England and Wales shall have supervisory jurisdiction over the arbitration.",
+        "courts": "Any dispute arising out of or in connection with this Agreement shall be referred to mediation. Failing settlement, the courts of England and Wales shall have exclusive jurisdiction to resolve it."
+      }
+    }
+  ]
+}

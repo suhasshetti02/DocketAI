@@ -58,6 +58,7 @@ class PipelineResult:
     extracted_semantics: list[dict] = field(default_factory=list)
     conflicts: list[dict] = field(default_factory=list)
     party_role: str = "neutral"
+    clauses: list[dict] = field(default_factory=list)
 
 
 _classifier = ClauseClassifier()
@@ -155,6 +156,20 @@ def run_pipeline(
         ]
 
     classified = _classifier.classify(clauses)
+    # ClassifiedClause carries no offsets; recover them from the segmented clauses by index.
+    spans = {c.index: (c.start_char, c.end_char) for c in clauses}
+    clause_payloads = [
+        {
+            "index": c.index,
+            "heading": c.heading,
+            "text": c.text,
+            "startChar": spans.get(c.index, (0, 0))[0],
+            "endChar": spans.get(c.index, (0, 0))[1],
+            "clauseType": c.clause_type,
+            "clauseTypes": c.clause_types or [c.clause_type],
+        }
+        for c in classified
+    ]
     semantics_list = extract_all_semantics(classified, jurisdiction, domain)
     semantics_by_idx = {s.clause_index: s for s in semantics_list}
     used_gemini_extract = any(s.extraction_method == "gemini_structured" for s in semantics_list)
@@ -239,6 +254,8 @@ def run_pipeline(
                     "supporting_excerpt": verification.supporting_excerpt,
                     "evidence_verification_source": verification.verification_source,
                     "matched_span": risk_flag.matched_span,
+                    "start_char": spans.get(clause.index, (0, 0))[0],
+                    "end_char": spans.get(clause.index, (0, 0))[1],
                 }
             )
 
@@ -273,4 +290,5 @@ def run_pipeline(
         extracted_semantics=[s.model_dump() for s in semantics_list],
         conflicts=[c.model_dump() for c in conflicts],
         party_role=party_role,
+        clauses=clause_payloads,
     )

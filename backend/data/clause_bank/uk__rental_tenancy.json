@@ -1,0 +1,58 @@
+{
+  "_note": "Starter clause bank for guided drafting — requires legal review before execution.",
+  "jurisdiction": "uk",
+  "domain": "rental_tenancy",
+  "version": "1.0",
+  "title": "Residential Tenancy Agreement",
+  "preamble": "This Residential Tenancy Agreement is made between {landlord} (Landlord) and {tenant} (Tenant) in respect of {property_address}.",
+  "clauses": [
+    {
+      "id": "rent",
+      "heading": "Rent Amount & Due Date",
+      "checklistItem": "Rent Amount & Due Date",
+      "template": "The Tenant shall pay monthly rent of {monthly_rent} to the Landlord in advance, on or before the {rent_due_day} of each month, by bank transfer to the account notified by the Landlord."
+    },
+    {
+      "id": "deposit",
+      "heading": "Deposit Protection Scheme Reference",
+      "checklistItem": "Deposit Protection Scheme Reference",
+      "template": "The Tenant shall pay a refundable deposit of {deposit_amount} on signing. The Landlord shall protect the deposit in a government-approved statutory tenancy deposit protection scheme within 30 days of receiving it and shall give the Tenant the prescribed information about the scheme. The deposit shall be returned at the end of the tenancy, with itemized written deductions only for unpaid rent or damage beyond normal wear and tear."
+    },
+    {
+      "id": "term",
+      "heading": "Term and Renewal",
+      "checklistItem": "Term & Renewal",
+      "template": "The tenancy commences on the date of signing for an initial term of {term} months. The Tenant may request renewal by written notice given at least {renewal_notice_days} days before the end of the term, and any renewal shall be on terms agreed in writing by both parties."
+    },
+    {
+      "id": "repairing",
+      "heading": "Repairing Obligations",
+      "checklistItem": "Repairing Obligations",
+      "template": "The Landlord shall be responsible for the structure and exterior of the premises, including structural repairs, and for keeping the premises fit for human habitation throughout the tenancy. The Tenant shall be responsible only for minor day-to-day upkeep and for damage caused by the Tenant, beyond normal wear and tear."
+    },
+    {
+      "id": "utilities",
+      "heading": "Utilities and Council Tax",
+      "checklistItem": "Utilities & Additional Charges",
+      "template": "The Tenant shall bear the cost of gas, electricity, water, internet and council tax for the premises during the tenancy and shall settle them directly with the providers."
+    },
+    {
+      "id": "subletting",
+      "heading": "Subletting Restrictions",
+      "checklistItem": "Subletting Restrictions",
+      "template": "The Tenant shall not sublet, assign or part with possession of the premises or any part of them without the prior written consent of the Landlord, which shall not be unreasonably refused."
+    },
+    {
+      "id": "termination",
+      "heading": "Termination and Notice Period",
+      "checklistItem": "Termination & Notice Period",
+      "template": "The Tenant may end the tenancy by giving the Landlord written notice in accordance with the law once any fixed term has ended. The Landlord may recover possession only by serving the notice required by law on a lawful statutory ground and, where required, obtaining a court order. Nothing in this Agreement removes the Tenant's statutory protections against eviction."
+    },
+    {
+      "id": "governing-law",
+      "heading": "Governing Law",
+      "checklistItem": "Governing Law (England & Wales / Scotland / NI)",
+      "template": "This Agreement shall be governed by the laws of England and Wales, and the courts of England and Wales shall have jurisdiction over any dispute arising from it."
+    }
+  ]
+}

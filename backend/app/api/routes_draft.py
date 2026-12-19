@@ -43,6 +43,21 @@ _DRAFT_FIELDS = {
     },
 }
 
+# Optional commercial preferences (snake_case -> camelCase alias) with a max length each.
+_OPTIONAL_FIELDS = {
+    "nda_service": {
+        "liability_cap_months": "liabilityCapMonths",
+        "dispute_method": "disputeMethod",
+        "confidentiality_years": "confidentialityYears",
+    },
+    "rental_tenancy": {
+        "monthly_rent": "monthlyRent",
+        "rent_due_day": "rentDueDay",
+        "property_address": "propertyAddress",
+    },
+}
+_OPTIONAL_MAX_LEN = 500
+
 
 def _validate_answers(domain: str, answers: dict) -> dict[str, str]:
     cleaned = {}
@@ -61,6 +76,16 @@ def _validate_answers(domain: str, answers: dict) -> dict[str, str]:
             if value.casefold() not in ("yes", "no"):
                 raise ValueError("auto_renew must be Yes or No.")
             value = value.capitalize()
+        cleaned[field] = value
+    for field, alias in _OPTIONAL_FIELDS[domain].items():
+        value = answers.get(field, answers.get(alias))
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue  # optional: the clause bank supplies a default
+        if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+            raise ValueError(f"{field} must be a string or number.")
+        value = str(value).strip()
+        if len(value) > _OPTIONAL_MAX_LEN:
+            raise ValueError(f"{field} must contain at most {_OPTIONAL_MAX_LEN} characters.")
         cleaned[field] = value
     return cleaned
 

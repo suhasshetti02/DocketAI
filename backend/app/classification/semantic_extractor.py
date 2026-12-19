@@ -300,7 +300,7 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
             ("excludes all liability", "excludes liability", "limiting liability", "limit liability", "disclaims all liability", "no liability", "including for death", "for death or personal injury"),
         )
         if death_chunk and not re.search(
-            r"\b(?:neither party excludes|does not exclude|nothing in this agreement (?:shall )?exclude|cannot exclude|not limit or exclude|shall not exclude)\b",
+            r"\b(?:neither party excludes|does not exclude|nothing in this agreement (?:shall )?excludes?|cannot exclude|not limit or exclude|shall not exclude)\b",
             death_chunk.lower(),
         ):
             excludes_death_or_injury = True
