@@ -104,6 +104,8 @@ def serialize_report(
             "supportingExcerpt": flag.get("supporting_excerpt"),
             "evidenceVerificationSource": flag.get("evidence_verification_source", "deterministic"),
             "matchedSpan": flag.get("matched_span"),
+            "startChar": flag.get("start_char"),
+            "endChar": flag.get("end_char"),
             "baseSeverity": flag.get("base_severity", flag["severity"]),
             "exposureStatus": flag.get("exposure_status", "neutral"),
             "roleImpactSummary": flag.get("role_impact_summary"),
@@ -176,6 +178,7 @@ def serialize_report(
         "extractedSemantics": list(getattr(result, "extracted_semantics", []) or []),
         "classificationMethod": getattr(result, "classification_method", "deterministic_rules"),
         "extractedText": getattr(result, "extracted_text", ""),
+        "clauses": list(getattr(result, "clauses", []) or []),
         "llmEnabled": any_gemini,
         "llmConfigured": is_gemini_enabled(),
     }

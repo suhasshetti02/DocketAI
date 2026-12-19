@@ -287,7 +287,17 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
             (c.strip() for c in _CHUNK_SPLIT_RE.split(text) if any(k in c.lower() for k in ("capped at", "shall not exceed", "aggregate liability", "not be unlimited"))),
             None,
         )
-    elif _find_affirmative_chunk(text, ("unlimited liability", "liability of the receiving party is unlimited", "is unlimited", "unlimited indemnity")):
+    elif _find_affirmative_chunk(
+        text,
+        (
+            "unlimited liability",
+            "liability of the receiving party is unlimited",
+            "is unlimited",
+            "unlimited indemnity",
+            "without limit",
+            "without any limit",
+        ),
+    ):
         liability_cap = "uncapped"
     elif _find_affirmative_chunk(text, ("excludes all liability", "accepts no liability", "no liability whatsoever", "disclaims all liability")):
         liability_cap = "excluded_all"
@@ -300,7 +310,7 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
             ("excludes all liability", "excludes liability", "limiting liability", "limit liability", "disclaims all liability", "no liability", "including for death", "for death or personal injury"),
         )
         if death_chunk and not re.search(
-            r"\b(?:neither party excludes|does not exclude|nothing in this agreement (?:shall )?exclude|cannot exclude|not limit or exclude|shall not exclude)\b",
+            r"\b(?:neither party excludes|does not exclude|nothing in this agreement (?:shall )?excludes?|cannot exclude|not limit or exclude|shall not exclude)\b",
             death_chunk.lower(),
         ):
             excludes_death_or_injury = True

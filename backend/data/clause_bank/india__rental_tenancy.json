@@ -1,0 +1,58 @@
+{
+  "_note": "Starter clause bank for guided drafting — requires legal review before execution.",
+  "jurisdiction": "india",
+  "domain": "rental_tenancy",
+  "version": "1.0",
+  "title": "Residential Tenancy Agreement",
+  "preamble": "This Residential Tenancy Agreement is made between {landlord} (Landlord) and {tenant} (Tenant) in respect of {property_address}.",
+  "clauses": [
+    {
+      "id": "rent",
+      "heading": "Rent Amount & Due Date",
+      "checklistItem": "Rent Amount & Due Date",
+      "template": "The Tenant shall pay monthly rent of {monthly_rent} to the Landlord in advance, on or before the {rent_due_day} of each month, by bank transfer to the account notified by the Landlord."
+    },
+    {
+      "id": "deposit",
+      "heading": "Security Deposit",
+      "checklistItem": "Security Deposit",
+      "template": "The Tenant shall pay a refundable security deposit of {deposit_amount} on signing. The Landlord shall return the deposit within 30 days after the Tenant vacates the premises, with itemized written deductions only for unpaid rent or damage beyond normal wear and tear."
+    },
+    {
+      "id": "term",
+      "heading": "Term and Renewal",
+      "checklistItem": "Term & Renewal",
+      "template": "The tenancy commences on the date of signing for an initial term of {term} months. The Tenant may request renewal by written notice given at least {renewal_notice_days} days before the end of the term, and any renewal shall be on terms agreed in writing by both parties."
+    },
+    {
+      "id": "maintenance",
+      "heading": "Maintenance Responsibility",
+      "checklistItem": "Maintenance Responsibility",
+      "template": "The Landlord shall be responsible for structural repairs and for keeping the premises in a habitable condition. The Tenant shall be responsible only for minor day-to-day upkeep and for damage caused by the Tenant, beyond normal wear and tear."
+    },
+    {
+      "id": "utilities",
+      "heading": "Utilities and Additional Charges",
+      "checklistItem": "Utilities & Additional Charges",
+      "template": "The Tenant shall bear the cost of electricity, water, gas, internet and other utilities consumed at the premises and shall settle them directly with the providers. The Landlord shall bear property tax and society dues unless the parties agree otherwise in writing."
+    },
+    {
+      "id": "subletting",
+      "heading": "Subletting Restrictions",
+      "checklistItem": "Subletting Restrictions",
+      "template": "The Tenant shall not sublet, assign or part with possession of the premises or any part of them without the prior written consent of the Landlord."
+    },
+    {
+      "id": "termination",
+      "heading": "Termination and Notice Period",
+      "checklistItem": "Termination & Notice Period",
+      "template": "Either party may terminate the tenancy by giving the other party 30 days prior written notice. On termination the Tenant shall hand back vacant possession of the premises in the condition required by this Agreement."
+    },
+    {
+      "id": "governing-law",
+      "heading": "Governing Law",
+      "checklistItem": "Governing Law",
+      "template": "This Agreement shall be governed by the laws of India, and the courts of competent jurisdiction in India shall have jurisdiction over any dispute arising from it."
+    }
+  ]
+}

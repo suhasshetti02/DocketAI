@@ -1,0 +1,363 @@
+
+% =========================================================================
+% CHAPTER 3: TECHNICAL CONCEPTS AND FUNDAMENTALS
+% =========================================================================
+\chapter{Technical Concepts and Fundamentals}
+
+\section{Overview of Project Engineering Foundations}
+To confidently defend Docket during technical interviews, one must understand both the intuitive mechanics and the mathematical/architectural principles of its core technologies. Docket bridges traditional graph theory, deterministic finite-state methods, vector information retrieval, and modern large language models.
+
+% -------------------------------------------------------------------------
+\section{Concept 1: Property Knowledge Graphs and MultiDiGraph Theory}
+\begin{conceptbox}[Property Graphs vs. Relational Tables]
+A relational database forces complex real-world relationships into rigid, two-dimensional tables linked by foreign keys. In contract law, statutes, amendment acts, clauses, and parties form an interconnected web. A \textbf{Property Graph} treats entities as vertices and real-world relationships as first-class directed edges carrying arbitrary key-value attributes.
+\end{conceptbox}
+
+\subsection{Internal Working and Mathematical Formalism}
+In graph theory, a directed property multigraph is formalized as a 6-tuple:
+\begin{equation}
+    \mathcal{G} = (\mathcal{V}, \mathcal{E}, \Sigma_{\mathcal{V}}, \Sigma_{\mathcal{E}}, \lambda_{\mathcal{V}}, \lambda_{\mathcal{E}})
+\end{equation}
+where $\mathcal{V}$ is the set of vertices (nodes), $\mathcal{E}$ is the multiset of directed edges $(u, v, k)$ where $k \in \mathbb{N}$ distinguishes multiple edges between identical nodes, $\Sigma_{\mathcal{V}}$ and $\Sigma_{\mathcal{E}}$ are property attribute dictionaries, and $\lambda$ maps elements to their respective type labels.
+
+Docket implements this via \textbf{NetworkX} using \texttt{nx.MultiDiGraph}. Unlike standard directed graphs where at most one directed edge can exist from node $u$ to node $v$, a \texttt{MultiDiGraph} allows multiple parallel directed edges between the same two nodes, distinguished by a unique edge key:
+\begin{equation}
+    \text{key} = \texttt{f"\{edge.type\}:\{source\_id\}:\{target\_id\}:\{count\}"}
+\end{equation}
+This allows a single clause type (e.g., \texttt{clause\_type:governing\_law}) to link to a statute section (e.g., Section 28 of the Indian Contract Act) via both a \texttt{REQUIRES} edge and an \texttt{INVOKES} edge simultaneously.
+
+\begin{implbox}[NetworkX MultiDiGraph Schema in \texttt{app/graph/schema.py}]
+\begin{lstlisting}[language=Python]
+NodeType = Literal[
+    "Clause", "ClauseType", "StatuteSection", "DealType",
+    "Party", "RiskAllocationStandard", "LifecycleStage",
+]
+EdgeType = Literal[
+    "INVOKES", "AMENDED_BY", "REQUIRES", "CONFLICTS_WITH",
+    "DISADVANTAGES", "HAS_STAGE",
+]
+JURISDICTION_SENSITIVE_EDGES = {"REQUIRES", "INVOKES", "AMENDED_BY"}
+\end{lstlisting}
+\end{implbox}
+
+\subsection{Algorithmic Complexity}
+\begin{itemize}
+    \item \textbf{Node Insertion / Lookup:} $O(1)$ amortized time using hash-map vertex indexing.
+    \item \textbf{Edge Traversal:} For a given clause node $v$, extracting outgoing edges takes $O(\text{deg}^{+}(v))$ time, where $\text{deg}^{+}(v)$ is the out-degree of the node. Because legal ontological branching is tightly bounded ($\text{deg}^{+}(v) \le 15$), edge traversal is essentially an $O(1)$ operational step.
+    \item \textbf{Space Complexity:} $O(|\mathcal{V}| + |\mathcal{E}|)$, representing adjacency dictionary structures in memory.
+\end{itemize}
+
+% -------------------------------------------------------------------------
+\section{Concept 2: Graph-First Hybrid RAG (GraphRAG)}
+\begin{conceptbox}[Why Graph-First Retrieval is Required]
+Standard vector similarity search cannot understand statutory hierarchy or legislative authority. It calculates cosine distance across word meanings. If an NDA contains a clause stating \textit{"The parties submit to the exclusive jurisdiction of the courts of London,"} vector search might match general articles about English litigation, while missing the statutory requirement under the Arbitration and Conciliation Act regarding party autonomy in dispute resolution seats. GraphRAG navigates authoritative, pre-verified legal relationships before consulting vector similarities.
+\end{conceptbox}
+
+\subsection{Internal Mechanics in Docket}
+Docket's \textbf{Hybrid GraphRAG} retrieval executes in two deterministic stages:
+\begin{enumerate}
+    \item \textbf{Phase 1 (Deterministic Graph Navigation):} Given an identified clause type $T$, query the pre-compiled knowledge graph for all outgoing edges:
+    \begin{equation}
+        \mathcal{E}_{\text{direct}} = \{ (T, S) \mid (T, S) \in \mathcal{E}(\mathcal{G}),\ \text{type} \in \{\texttt{REQUIRES}, \texttt{INVOKES}\} \}
+    \end{equation}
+    Verify that the target node $S$ carries the exact matching jurisdiction attribute. Target nodes are assigned a top-tier relevance score of $1.0$ and marked with source label \texttt{"graph"}.
+    \item \textbf{Phase 2 (Scoped Semantic Vector Fallback):} If graph traversal returns fewer than $k$ citations, query the jurisdiction's isolated FAISS index using the raw clause text. Vector hits receive normalized cosine similarity scores in the range $[0.0, 1.0)$ and are labeled \texttt{"vector"}.
+    \item \textbf{Deterministic Merge \& Rank:} Graph hits and vector hits are de-duplicated by unique \texttt{node\_id}. Graph-derived citations are prioritized above vector-derived citations:
+    \begin{equation}
+        \text{SortKey}(h) = \Big( \mathbb{I}(h.\text{source} \ne \texttt{"graph"}),\ -h.\text{score} \Big)
+    \end{equation}
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.2cm, auto,
+    stepnode/.style={rectangle, draw=docketnavy, fill=docketlight, text width=5.5cm, text centered, rounded corners=2mm, font=\sffamily\footnotesize},
+    decnode/.style={diamond, draw=docketteal, fill=docketteal!10, aspect=2, text width=2.8cm, text centered, font=\sffamily\tiny\bfseries},
+    resnode/.style={rectangle, draw=alertgreen, fill=alertgreen!10, text width=5.5cm, text centered, rounded corners=2mm, font=\sffamily\footnotesize},
+    line/.style={draw=docketnavy, -{Latex[length=2.5mm]}, thick}]
+
+    \node [stepnode] (input) {Input: Clause Text + Clause Type ID\\(e.g., \texttt{"clause\_type:confidentiality"})};
+    \node [stepnode, below=0.8cm of input] (graph_search) {Step 1: Traverse Static Graph $\mathcal{G}_{\text{jur}}$\\Out-edges matching \texttt{REQUIRES} / \texttt{INVOKES}};
+    \node [decnode, below=0.8cm of graph_search] (check_hits) {Graph Hits $\ge k$?};
+    \node [stepnode, right=1.2cm of check_hits] (faiss_search) {Step 2: Vector Search in FAISS\\Scoped strictly to $\text{jur}$};
+    \node [resnode, below=1.0cm of check_hits] (rank_merge) {Step 3: Deduplicate by \texttt{node\_id}\\Rank: Graph ($1.0$) $>$ Vector (cosine)};
+
+    \path [line] (input) -- (graph_search);
+    \path [line] (graph_search) -- (check_hits);
+    \path [line] (check_hits) -- node[above, font=\sffamily\tiny] {No} (faiss_search);
+    \path [line] (check_hits) -- node[right, font=\sffamily\tiny] {Yes} (rank_merge);
+    \path [line] (faiss_search) |- (rank_merge);
+\end{tikzpicture}
+\caption{The Docket Hybrid GraphRAG Decision and Ranking Pipeline.}
+\label{fig:graphrag_flow}
+\end{figure}
+
+% -------------------------------------------------------------------------
+\section{Concept 3: Vector Embeddings and Dense Similarity Search (FAISS)}
+\subsection{Mathematical Formulation}
+Text embeddings map variable-length statutory text into a dense fixed-dimensional vector space:
+\begin{equation}
+    f_{\theta}: \text{Text} \longrightarrow \mathbb{R}^d, \quad d = 768 \quad (\text{using } \texttt{all-mpnet-base-v2})
+\end{equation}
+To compare the semantic relevance between an uploaded clause vector $\mathbf{q} \in \mathbb{R}^d$ and a candidate statute section vector $\mathbf{v}_i \in \mathbb{R}^d$, Docket utilizes \textbf{Cosine Similarity}:
+\begin{equation}
+    \text{Sim}(\mathbf{q}, \mathbf{v}_i) = \frac{\mathbf{q} \cdot \mathbf{v}_i}{\|\mathbf{q}\|_2 \|\mathbf{v}_i\|_2} = \frac{\sum_{j=1}^d q_j v_{ij}}{\sqrt{\sum_{j=1}^d q_j^2} \sqrt{\sum_{j=1}^d v_{ij}^2}}
+\end{equation}
+
+\subsection{FAISS Implementation Details}
+Docket uses Facebook AI Similarity Search (\textbf{FAISS}). To optimize search speed while preserving exact mathematical precision, Docket normalizes all vectors to unit $L_2$ norm ($\|\mathbf{x}\|_2 = 1.0$) at indexing time:
+\begin{equation}
+    \mathbf{v}' = \frac{\mathbf{v}}{\|\mathbf{v}\|_2} \implies \text{Sim}(\mathbf{q}', \mathbf{v}') = \mathbf{q}' \cdot \mathbf{v}'
+\end{equation}
+Because vectors are normalized, cosine similarity reduces to a standard \textbf{Inner Product}. Therefore, Docket initializes the FAISS index using:
+\begin{lstlisting}[language=Python]
+index = faiss.IndexFlatIP(embeddings.shape[1])  # Inner Product Flat Index
+index.add(embeddings)
+faiss.write_index(index, str(index_path))
+\end{lstlisting}
+\texttt{IndexFlatIP} performs an exact, exhaustive $k$-nearest neighbor search without quantization or clustering artifacts, which is critical for legal precision.
+
+\subsection{Graceful Degradation: The Lexical Fallback}
+When deploying in resource-constrained or offline environments where PyTorch, Transformers, or FAISS libraries cannot be loaded, Docket's \texttt{faiss\_index.py} switches to an internal \textbf{Lexical Jaccard Fallback}:
+\begin{equation}
+    J_{\text{lexical}}(Q, D) = \frac{|Q_{\text{terms}} \cap D_{\text{terms}}|}{|Q_{\text{terms}}|}, \quad \text{where } \text{length}(t) > 2
+\end{equation}
+This guarantees that API endpoints never crash due to missing machine learning packages.
+
+% -------------------------------------------------------------------------
+\section{Concept 4: Jurisdiction Isolation and Boundary Enforcement}
+\begin{importantbox}[The Golden Rule of Legal Grounding]
+Cross-jurisdictional statutory contamination is a fatal system failure. A statute from India must never be cited against a contract governed by English law. In Docket, isolation is enforced by construction at the physical storage level and validated programmatically at the graph layer.
+\end{importantbox}
+
+\subsection{The Security Problem: Cross-Jurisdictional Bleed}
+In cross-border contracts, statutory rules can be directly contradictory. If a contract is governed by the laws of India, citing an English eviction regulation or a U.S. bankruptcy statute is worse than providing no citation at all---it represents legal malpractice.
+
+\subsection{The Docket Enforcement Mechanism}
+Docket enforces legal boundaries across three redundant architectural layers:
+\begin{enumerate}
+    \item \textbf{Edge Property Guard:} The \texttt{GraphEdge} schema enforces that sensitive edge types (\texttt{REQUIRES}, \texttt{INVOKES}, \texttt{AMENDED\_BY}) must declare an explicit \texttt{jurisdiction} string upon initialization.
+    \item \textbf{Pre-Commit Validation:} In \texttt{app/graph/validation.py}, the \texttt{validate\_edge\_jurisdiction()} function intercepts every edge before insertion into a dynamic graph:
+    \begin{lstlisting}[language=Python]
+    if edge.jurisdiction != expected_jurisdiction:
+        raise JurisdictionIsolationError(
+            f"Rejected {edge.type} edge: edge jurisdiction '{edge.jurisdiction}' "
+            f"does not match contract jurisdiction '{expected_jurisdiction}'."
+        )
+    \end{lstlisting}
+    \item \textbf{Physical Storage Partitioning:} Separate file storage (\texttt{india.index} vs \texttt{uk.index}) prevents cross-jurisdiction index searches at the filesystem level.
+\end{enumerate}
+
+% -------------------------------------------------------------------------
+\section{Concept 5: Contract Lifecycle Management (CLM) Stages}
+Commercial agreements operate across distinct operational phases. A risk in the termination clause has vastly different commercial urgency than an ambiguous signature line. Docket categorizes all operational risks into three standardized \textbf{Lifecycle Stages}:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Signing Stage:} Provisions governing agreement formation, execution authority, governing law, and conditions precedent (e.g., Effective Date, Governing Law, Signature Block, Stamp Duty compliance).
+    \item \textbf{Performance Stage:} Ongoing day-to-day operational covenants and mutual promises during the active term of the deal (e.g., Confidentiality, Non-Disclosure, Service Level Agreements, Data Protection, Invoicing).
+    \item \textbf{Termination Stage:} Provisions governing contract dissolution, dispute escalation, post-termination survival, and breach remedies (e.g., Material Breach, Auto-Renewal, Liquidated Damages, Return of Materials).
+\end{itemize}
+
+% -------------------------------------------------------------------------
+\section{Concept 6: Legal Risk Allocation Standards}
+Docket evaluates contract liabilities through three established legal risk allocation doctrines:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Control Doctrine:} Liability is assigned to the party with operational control over the underlying risk event. (Example: In a SaaS agreement, the vendor controls server architecture; an attempt to disclaim all data security liability violates the Control Standard).
+    \item \textbf{Foreseeability Doctrine:} Derives from common law contract principles (\textit{Hadley v Baxendale}). Damages are restricted to those arising naturally from breach or those reasonably contemplated by both parties during execution.
+    \item \textbf{Reliance Doctrine:} Protects an innocent party who materially alters their commercial position based on the explicit covenants of the counterparty.
+\end{enumerate}
+
+\begin{examplebox}[Worked Example: Dry Run of Clause Segmentation and Scoring]
+\textbf{Input Raw Contract Text:}
+\begin{quote}
+\textit{"Section 5. Confidentiality. The receiving party agrees to hold all proprietary trade secrets in strict confidence. Section 6. Governing Law. This agreement shall be governed by the laws of India."}
+\end{quote}
+\textbf{Step 1: Segmentation (\texttt{segment\_into\_clauses}):}
+The regex detects the boundaries and splits the text into two \texttt{RawClause} instances:
+\begin{itemize}
+    \item \texttt{Clause 0}: \textit{"Section 5. Confidentiality. The receiving party agrees to hold all proprietary trade secrets in strict confidence."} (\texttt{start: 0, end: 112})
+    \item \texttt{Clause 1}: \textit{"Section 6. Governing Law. This agreement shall be governed by the laws of India."} (\texttt{start: 113, end: 195})
+\end{itemize}
+\textbf{Step 2: Classification (\texttt{ClauseClassifier.classify}):}
+\begin{itemize}
+    \item \texttt{Clause 0}: Keyword \texttt{"confidential"} matches $\to$ \texttt{"Confidentiality"} (Confidence $0.75$).
+    \item \texttt{Clause 1}: Keyword \texttt{"governing law"} matches $\to$ \texttt{"Governing Law"} (Confidence $0.75$).
+\end{itemize}
+\textbf{Step 3: Lifecycle Tagging (\texttt{tag\_lifecycle\_stage}):}
+\begin{itemize}
+    \item \texttt{Clause 0}: Mapped via \texttt{RULE\_BASED\_STAGE\_MAP} $\to$ \texttt{"performance"}.
+    \item \texttt{Clause 1}: Mapped via \texttt{RULE\_BASED\_STAGE\_MAP} $\to$ \texttt{"signing"}.
+\end{itemize}
+\textbf{Step 4: Scoring \& Grounding (\texttt{score\_clause\_risk}):}
+For \texttt{Clause 0}, the word \texttt{"trade secret"} triggers:
+\begin{itemize}
+    \item Severity: \texttt{"high"}
+    \item Risk Allocation Standard: \texttt{"reliance"}
+    \item Disadvantaged Party: \texttt{"receiving party"}
+    \item Citation: Retrieved from \texttt{india.gpickle} $\to$ \texttt{india:DPDP:5} (\textit{"Processing of personal data"}).
+\end{itemize}
+\end{examplebox}
+
+% =========================================================================
+% CHAPTER 4: DETAILED MODULE-BY-MODULE IMPLEMENTATION
+% =========================================================================
+\chapter{Detailed Module-by-Module Implementation}
+
+\section{Module Overview and Code Organization}
+The Docket backend codebase is structured into modular packages within \texttt{backend/app/}, strictly adhering to single-responsibility separation.
+
+% -------------------------------------------------------------------------
+\section{Ingestion Subsystem}
+\subsection{Document Parser (\texttt{app/ingestion/parser.py})}
+\textbf{Purpose:} Ingests raw binary file streams uploaded via HTTP multipart forms, determines document type, extracts full-text contents, and normalizes encodings.
+
+\textbf{Key Dataclass:}
+\begin{lstlisting}[language=Python]
+@dataclass
+class ParsedDocument:
+    raw_text: str
+    page_count: int
+    was_scanned: bool  # True if OCR fallback was utilized
+\end{lstlisting}
+
+\textbf{Internal Processing Flow:}
+\begin{enumerate}
+    \item Inspects filename extension via \texttt{parse\_document(filename, file\_bytes)}.
+    \item For plain text (\texttt{.txt}, \texttt{.md}, \texttt{.rtf}), decodes directly via UTF-8 with \texttt{errors="replace"}.
+    \item For PDF files, invokes \texttt{parse\_pdf()}. It dynamically imports \texttt{fitz} (\textbf{PyMuPDF}), opens an in-memory stream via \texttt{fitz.open(stream=file\_bytes, filetype="pdf")}, iterates across pages, and joins extracted text blocks.
+    \item For Word documents (\texttt{.docx}), invokes \texttt{parse\_docx()}, importing \texttt{docx.Document} and joining text paragraphs.
+    \item \textbf{Resilient Binary Fallback:} If extraction libraries fail or corrupt binary data is supplied, it executes a byte-range filter:
+    \begin{lstlisting}[language=Python]
+    decoded = "".join(chr(b) if 32 <= b < 127 else " " for b in file_bytes)
+    \end{lstlisting}
+    This extracts readable ASCII tokens without terminating the application.
+\end{enumerate}
+
+\subsection{Clause Segmenter (\texttt{app/ingestion/segmenter.py})}
+\textbf{Purpose:} Deconstructs unstructured document text into discrete, logically indexed contract clauses (\texttt{RawClause}).
+
+\textbf{Step-by-Step Segmentation Logic:}
+\begin{enumerate}
+    \item Checks for formal legal section headings via \texttt{detect\_section\_headings()}:
+    \begin{lstlisting}[language=Python]
+    pattern = re.compile(
+        r"(?im)^(?:\d+[.)]\s*)?(?:ARTICLE|SECTION|CLAUSE|PART)\s*[IVXLC0-9.-]*\s*[:\-–—]?\s*[A-Z][A-Za-z0-9 &/()'-]*$"
+    )
+    \end{lstlisting}
+    \item In the general runtime path (\texttt{segment\_into\_clauses()}), if section headings are absent, the segmenter splits text across newline blocks, then applies sentence-boundary regex:
+    \begin{lstlisting}[language=Python]
+    sentences = re.split(r"(?<=[.])\s+(?=[A-Z0-9])", block)
+    \end{lstlisting}
+    \item Maintains a character cursor to record exact \texttt{start\_char} and \texttt{end\_char} offsets for every clause, allowing future UI highlights of the original document.
+\end{enumerate}
+
+% -------------------------------------------------------------------------
+\section{Classification Subsystem}
+\subsection{Clause Classifier (\texttt{app/classification/clause\_classifier.py})}
+\textbf{Purpose:} Categorizes raw clauses into semantic contract clause types (e.g., \textit{Confidentiality}, \textit{Indemnification}, \textit{Termination}, \textit{Governing Law}, \textit{Data Protection}).
+
+\textbf{Architecture:} The class \texttt{ClauseClassifier} is designed to wrap a fine-tuned \textbf{Legal-BERT} model (\texttt{nlpaueb/legal-bert-base-uncased}). In the current operational deployment, it executes a robust, deterministic keyword classification heuristic:
+\begin{lstlisting}[language=Python]
+for clause in clauses:
+    text = (clause.text or "").lower()
+    if "confidential" in text or "secret" in text or "non-disclosure" in text:
+        clause_type = "Confidentiality"
+    elif "indemn" in text or "liability" in text:
+        clause_type = "Indemnification"
+    elif "termination" in text or "renew" in text:
+        clause_type = "Termination"
+    elif "governing law" in text or "jurisdiction" in text or "india" in text or "uk" in text:
+        clause_type = "Governing Law"
+    elif "data" in text or "personal data" in text:
+        clause_type = "Data Protection"
+    else:
+        clause_type = "Confidentiality"  # Conservative default
+\end{lstlisting}
+
+\subsection{Deal Type Classifier (\texttt{app/classification/deal\_type\_classifier.py})}
+\textbf{Purpose:} Determines whether an uploaded agreement belongs to the \texttt{nda\_service} domain or the \texttt{rental\_tenancy} domain.
+
+\textbf{Hybrid Prompting \& Heuristic:} It constructs a zero-shot prompt sent to Google Gemini requesting strict JSON output. If Gemini is unavailable or times out, it invokes \texttt{\_fallback\_domain()}:
+\begin{lstlisting}[language=Python]
+def _fallback_domain(full_contract_text: str) -> str:
+    text = (full_contract_text or "").lower()
+    if any(tok in text for tok in ["confidential", "non-disclosure", "nda", "service agreement"]):
+        return "nda_service"
+    if any(tok in text for tok in ["lease", "rental", "tenancy", "landlord", "tenant", "rent"]):
+        return "rental_tenancy"
+    return "nda_service"
+\end{lstlisting}
+
+\subsection{Jurisdiction Detector (\texttt{app/classification/jurisdiction\_detector.py})}
+\textbf{Purpose:} Detects governing law. It adheres to an essential architectural principle: \textbf{Never guess jurisdiction}. If strong lexical indicators are missing, it returns \texttt{None}, forcing explicit user confirmation.
+
+% -------------------------------------------------------------------------
+\section{Knowledge Graph Subsystem}
+\subsection{Static Subgraph Construction (\texttt{app/graph/build\_static\_graph.py})}
+\textbf{Purpose:} Offline ingestion tool that loads raw statutory JSON files from \texttt{data/statutes/<jurisdiction>/}, proposes \texttt{REQUIRES} edges, builds an \texttt{nx.MultiDiGraph}, and serializes it to disk.
+
+\textbf{Core Edge Proposal Algorithm:} \texttt{propose\_requires\_edges()} applies strict domain rules linking clause types to specific statutory keywords across clean statute text:
+\begin{lstlisting}[language=Python]
+source_rules = [
+    ("deal_type:nda_service", "DealType", ["confidential", "trade secret", "indemnity", "data protection"]),
+    ("deal_type:rental_tenancy", "DealType", ["rent", "tenant", "landlord", "lease", "eviction", "security deposit"]),
+    ("clause_type:confidentiality", "ClauseType", ["confidential", "trade secret", "proprietary information"]),
+    ("clause_type:governing_law", "ClauseType", ["governing law", "choice of law", "jurisdiction", "arbitration"]),
+]
+\end{lstlisting}
+Every node is assigned an explicit jurisdiction attribute. The graph is serialized using \texttt{pickle.dump(graph, out\_path)}.
+
+\subsection{Dynamic Runtime Graph (\texttt{app/graph/build\_dynamic\_graph.py})}
+\textbf{Purpose:} At request time, loads the static subgraph via \texttt{load\_static\_subgraph(jurisdiction)}, then dynamically merges the current contract's clauses:
+\begin{lstlisting}[language=Python]
+def merge_contract_clauses(graph: nx.MultiDiGraph, classified_clauses: list) -> nx.MultiDiGraph:
+    for clause in classified_clauses:
+        clause_id = f"clause:{clause.index}"
+        clause_type_id = f"clause_type:{clause.clause_type.lower().replace(' ', '_')}"
+        graph.add_node(clause_id, type="Clause", attrs={"text": clause.text})
+        graph.add_node(clause_type_id, type="ClauseType", attrs={"title": clause.clause_type})
+        graph.add_edge(clause_id, clause_type_id, type="HAS_STAGE", jurisdiction="")
+    return graph
+\end{lstlisting}
+
+% -------------------------------------------------------------------------
+\section{Retrieval Subsystem}
+\subsection{Hybrid Retriever (\texttt{app/retrieval/hybrid\_retriever.py})}
+\textbf{Purpose:} Implements the Graph-First retrieval logic described in Chapter 3.
+\begin{enumerate}
+    \item Iterates over \texttt{graph.out\_edges(clause\_type\_id, data=True)}.
+    \item Filters edges where \texttt{edge\_type} $\in \{\texttt{"REQUIRES"}, \texttt{"INVOKES"}\}$.
+    \item Verifies target jurisdiction: \texttt{target\_jurisdiction == jurisdiction}.
+    \item Appends graph hits with score $1.0$.
+    \item If more citations are required, calls \texttt{faiss\_index.search(jurisdiction, clause\_text, top\_k)}.
+    \item Merges, deduplicates, and returns ranked results.
+\end{enumerate}
+
+% -------------------------------------------------------------------------
+\section{Scoring and Plain-English Explanation Subsystem}
+\subsection{Risk Scorer (\texttt{app/scoring/risk\_scorer.py})}
+\textbf{Purpose:} Evaluates risk severity, assigns responsible standards, identifies disadvantaged parties, and generates plain-English explanations.
+
+\textbf{Deterministic Risk Allocation Matrix:}
+\begin{table}[htbp]
+\centering\small\sffamily
+\caption{Deterministic Risk Allocation Rule Set}
+\begin{tabularx}{\textwidth}{p{3.5cm} p{2.0cm} p{3.2cm} p{3.5cm} X}
+\toprule
+\textbf{Trigger Keywords} & \textbf{Severity} & \textbf{Standard} & \textbf{Disadvantaged Party} & \textbf{Confidence} \\
+\midrule
+Confidential, secret, trade secret & \texttt{high} & Reliance & Receiving Party & $0.72$ \\
+Indemnity, liability, termination & \texttt{medium} & Foreseeability & Counterparty & $0.60$ \\
+All other clauses & \texttt{missing/low} & Control & Counterparty & $0.50$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Plain-English Synthesis with Gemini Fallback}
+\texttt{generate\_plain\_english\_explanation()} synthesizes an executive summary. If Gemini is available, it provides grounding context snippets and executes a constrained prompt. If Gemini is disabled, it outputs an informative deterministic string:
+\begin{lstlisting}[language=Python]
+fallback = (
+    f"This {risk_flag.title.lower()} is flagged as {risk_flag.severity} risk. "
+    f"The issue is most relevant to the {risk_flag.disadvantaged_party or 'counterparty'} "
+    f"under a {risk_flag.risk_allocation_standard or 'balanced'} allocation standard.{citation}"
+)
+\end{lstlisting}

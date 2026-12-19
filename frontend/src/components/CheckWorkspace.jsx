@@ -6,11 +6,13 @@ import EmptyState from "./EmptyState";
 import ErrorBanner from "./ErrorBanner";
 import FileDropzone from "./FileDropzone";
 import ReportWorkspace from "./ReportWorkspace";
+import RoleSelector from "./RoleSelector";
 import ScopeSelector from "./ScopeSelector";
 
 export default function CheckWorkspace({ onHealthHint }) {
   const [jurisdiction, setJurisdiction] = useState("india");
   const [domain, setDomain] = useState("nda_service");
+  const [partyRole, setPartyRole] = useState("neutral");
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -30,6 +32,7 @@ export default function CheckWorkspace({ onHealthHint }) {
     setJurisdiction(nextJur);
     if (nextJur === "us") {
       setDomain("nda_service");
+      setPartyRole("neutral");
     }
     setError(null);
   };
@@ -37,6 +40,7 @@ export default function CheckWorkspace({ onHealthHint }) {
   const handleDomainChange = (nextDomain) => {
     if (nextDomain !== domain) clearReport();
     setDomain(nextDomain);
+    setPartyRole("neutral");
     setError(null);
   };
 
@@ -65,6 +69,7 @@ export default function CheckWorkspace({ onHealthHint }) {
       const res = await analyzeContract({
         jurisdiction,
         domain,
+        partyRole,
         file,
         signal: controller.signal,
       });
@@ -99,6 +104,17 @@ export default function CheckWorkspace({ onHealthHint }) {
             onJurisdictionChange={handleJurisdictionChange}
             onDomainChange={handleDomainChange}
             disabled={loading}
+          />
+
+          <RoleSelector
+            idPrefix="check"
+            domain={domain}
+            value={partyRole}
+            disabled={loading}
+            onChange={(role) => {
+              if (role !== partyRole) clearReport();
+              setPartyRole(role);
+            }}
           />
 
           <FileDropzone

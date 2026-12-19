@@ -1,0 +1,686 @@
+\documentclass[11pt,a4paper,titlepage]{report}
+
+% --- Core Packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.0cm,headheight=15pt,bottom=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+% --- Color Palette ---
+\definecolor{docketnavy}{RGB}{15, 34, 64}       % Primary headers
+\definecolor{docketteal}{RGB}{0, 128, 128}      % Secondary accent
+\definecolor{docketaccent}{RGB}{20, 110, 140}   % Structural borders
+\definecolor{docketlight}{RGB}{246, 249, 252}   % Card backgrounds
+\definecolor{docketslate}{RGB}{85, 95, 110}     % Captions
+\definecolor{docketcodebg}{RGB}{247, 249, 251}  % Listings background
+\definecolor{tablelight}{RGB}{245, 248, 252}   % Alternating table rows
+\definecolor{alertred}{RGB}{180, 40, 40}        % Critical / Mistakes
+\definecolor{alertgreen}{RGB}{34, 139, 34}      % Implementation
+\definecolor{alertamber}{RGB}{210, 120, 20}     % Trade-offs
+\definecolor{alertpurple}{RGB}{110, 50, 150}    % Interview insights
+
+% --- Hyperlinks ---
+\hypersetup{
+    colorlinks=true,
+    linkcolor=docketnavy,
+    citecolor=docketteal,
+    urlcolor=docketteal,
+    pdftitle={Docket: Technical Interview Master Guide},
+    pdfauthor={Senior Software Architect \& Interview Mentor}
+}
+
+% --- Section Styling ---
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\huge\bfseries\color{docketnavy}}
+  {\Large\bfseries\color{docketteal}\MakeUppercase{\chaptertitlename}\ \thechapter}
+  {1ex}
+  {{\titlerule[1.5pt]\vskip 1.2ex}#1}
+  [{\vskip 1ex\titlerule[0.5pt]}]
+
+\titleformat{\section}
+  {\normalfont\sffamily\Large\bfseries\color{docketnavy}}
+  {\thesection}{1em}{#1}
+
+\titleformat{\subsection}
+  {\normalfont\sffamily\large\bfseries\color{docketaccent}}
+  {\thesubsection}{1em}{#1}
+
+\titleformat{\subsubsection}
+  {\normalfont\sffamily\normalsize\bfseries\color{docketslate}}
+  {\thesubsubsection}{1em}{#1}
+
+% --- Headers and Footers ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{docketslate}\leftmark}
+\fancyhead[R]{\sffamily\small\color{docketteal}\textbf{DOCKET} Interview Guide}
+\fancyfoot[L]{\sffamily\footnotesize\color{docketslate}Technical Interview Master Manual}
+\fancyfoot[R]{\sffamily\normalsize\bfseries\color{docketnavy}\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[R]{\sffamily\normalsize\bfseries\color{docketnavy}\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+}
+
+% --- Listings Configuration ---
+\lstset{
+  backgroundcolor=\color{docketcodebg},
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  breakatwhitespace=true,
+  commentstyle=\color{docketslate}\itshape,
+  keywordstyle=\color{docketnavy}\bfseries,
+  stringstyle=\color{docketteal},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  stepnumber=1,
+  numbersep=7pt,
+  frame=single,
+  rulecolor=\color{docketaccent!30},
+  tabsize=2,
+  columns=fullflexible,
+  xleftmargin=10pt
+}
+
+% --- Callout Boxes for Interview Prep ---
+\newtcolorbox{interviewbox}[1][]{
+  enhanced, breakable,
+  colback=alertpurple!5!white, colframe=alertpurple,
+  title=\textbf{\textsf{INTERVIEW DEFENSE STRATEGY:~#1}},
+  coltitle=white, colbacktitle=alertpurple,
+  fonttitle=\sffamily\small,
+  arc=2.5mm, left=7pt, right=7pt, top=7pt, bottom=7pt,
+  boxrule=1.2pt
+}
+
+\newtcolorbox{tradeoffbox}[1][]{
+  enhanced, breakable,
+  colback=alertamber!5!white, colframe=alertamber,
+  title=\textbf{\textsf{ENGINEERING TRADE-OFF ANALYSIS:~#1}},
+  coltitle=white, colbacktitle=alertamber,
+  fonttitle=\sffamily\small,
+  arc=2.5mm, left=7pt, right=7pt, top=7pt, bottom=7pt,
+  boxrule=1pt
+}
+
+\newtcolorbox{mistakebox}[1][]{
+  enhanced, breakable,
+  colback=alertred!5!white, colframe=alertred!80!black,
+  title=\textbf{\textsf{COMMON INTERVIEW MISTAKE TO AVOID:~#1}},
+  coltitle=white, colbacktitle=alertred!80!black,
+  fonttitle=\sffamily\small,
+  arc=2.5mm, left=7pt, right=7pt, top=7pt, bottom=7pt,
+  boxrule=1pt
+}
+
+\newtcolorbox{conceptbox}[1][]{
+  enhanced, breakable,
+  colback=docketlight, colframe=docketnavy,
+  title=\textbf{\textsf{CORE CONCEPT \& INTUITION:~#1}},
+  coltitle=white, colbacktitle=docketnavy,
+  fonttitle=\sffamily\small,
+  arc=2.5mm, left=7pt, right=7pt, top=7pt, bottom=7pt,
+  boxrule=1pt
+}
+
+\newtcolorbox{implbox}[1][]{
+  enhanced, breakable,
+  colback=docketlight, colframe=alertgreen,
+  title=\textbf{\textsf{ACTUAL IMPLEMENTATION REALITY:~#1}},
+  coltitle=white, colbacktitle=alertgreen,
+  fonttitle=\sffamily\small,
+  arc=2.5mm, left=7pt, right=7pt, top=7pt, bottom=7pt,
+  boxrule=1pt
+}
+
+\newtcolorbox{revisionbox}[1][]{
+  enhanced, breakable,
+  colback=docketteal!5!white, colframe=docketteal,
+  title=\textbf{\textsf{RAPID REVISION CHEAT SHEET:~#1}},
+  coltitle=white, colbacktitle=docketteal,
+  fonttitle=\sffamily\small,
+  arc=2.5mm, left=7pt, right=7pt, top=7pt, bottom=7pt,
+  boxrule=1pt
+}
+
+\begin{document}
+
+% --- TITLE PAGE ---
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+    \fill[docketnavy] (current page.north west) rectangle ($(current page.north east)+(0,-3.2cm)$);
+    \fill[docketteal] ($(current page.north west)+(0,-3.2cm)$) rectangle ($(current page.north east)+(0,-3.45cm)$);
+    \node[anchor=west, text=white] at ($(current page.north west)+(1.8cm,-1.6cm)$) {
+        \sffamily\Huge\bfseries DOCKET: TECHNICAL INTERVIEW MANUAL
+    };
+    \node[anchor=west, text=docketteal!20] at ($(current page.north west)+(1.8cm,-2.5cm)$) {
+        \sffamily\large High-Yield Interview Guide, Architecture Defense \& Model Answers
+    };
+\end{tikzpicture}
+
+\vspace{3.2cm}
+
+\begin{center}
+    {\sffamily\huge\bfseries System Architecture, GraphRAG \& Engineering Defense}\\[0.3cm]
+    {\sffamily\Large\color{docketslate}Everything You Need to Defend This Project in Senior Tech Interviews}\\[1.2cm]
+
+    \begin{tcolorbox}[enhanced, colback=docketlight, colframe=docketnavy, width=0.92\textwidth, arc=2mm, boxrule=1pt]
+        \centering\sffamily
+        \textbf{\large High-Yield Interview Focus}\\[0.2cm]
+        \normalsize
+        \textbf{Project:} Cross-Jurisdictional Contract Risk Checker \& Drafting Assistant\\
+        \textbf{Tech Stack:} Python 3.12, FastAPI, NetworkX MultiDiGraph, FAISS, React 18, Vite, Gemini\\
+        \textbf{Primary Architectural Theme:} Graph-First Retrieval (GraphRAG) \& Isolation-by-Construction\\
+        \textbf{Target Roles:} Software Engineer, Backend Engineer, Applied AI / LLM Systems Engineer
+    \end{tcolorbox}
+
+    \vspace{1.8cm}
+
+    \begin{tabularx}{0.88\textwidth}{rX}
+        \textbf{Document Purpose:} & 100\% Interview Preparation (Zero filler, zero dry academic prose). \\
+        \textbf{Key Deliverables:} & Pitches (30s, 60s, 2m, 5m), Whiteboard Diagrams, 45 Model Q\&As, Resume Guide. \\
+        \textbf{Source Code Truth:} & Strictly grounded in actual codebase files, functions, and fallbacks. \\
+    \end{tabularx}
+
+    \vfill
+    {\sffamily\footnotesize\color{docketslate} Self-contained, production-grade LaTeX. Ready for Overleaf pdfLaTeX compilation.}
+\end{center}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% =========================================================================
+% CHAPTER 1: THE WHITEBOARD PITCH & ARCHITECTURE DEFENSE
+% =========================================================================
+\chapter{The Whiteboard Pitch and Architecture Defense}
+
+\section{The Elevator Pitches: Calibrated by Time}
+
+\subsection{The 30-Second Elevator Pitch}
+\begin{interviewbox}[How to Deliver the 30-Second Pitch]
+\textit{"I architected Docket, an automated cross-jurisdictional contract risk checker and drafting assistant covering India, the UK, and the US. Standard generative LLMs hallucinate non-existent statutes and leak foreign laws across borders---like citing UK tenancy law in an Indian agreement. Docket solves this through an architectural discipline called Isolation-by-Construction: we compile separate, isolated statutory knowledge graphs in NetworkX, prioritize direct graph relationships over vector search in FAISS, and enforce strict boundary guards that halt with fatal exceptions if cross-border citations occur. It features an end-to-end FastAPI backend, a React frontend, and a deterministic fallback engine that guarantees 100\% local availability without cloud dependencies."}
+\end{interviewbox}
+
+\subsection{The 60-Second Technical Overview}
+\begin{interviewbox}[How to Deliver the 60-Second Technical Pitch]
+\textit{"In legal technology, unconstrained generative AI fails because legal enforceability depends strictly on statutory jurisdiction. A post-termination non-compete valid under Delaware law is void under Section 27 of the Indian Contract Act. In Docket, I implemented a Graph-First Hybrid RAG architecture.
+When an agreement is uploaded, our ingestion pipeline parses PDF and DOCX streams and segments text into individual clauses using heading and sentence-boundary regex. Each clause is categorized, assigned an operational lifecycle stage (Signing, Performance, or Termination), and checked against statutory checklists.
+To ground the analysis, our hybrid retriever navigates an offline statutory property graph built in NetworkX. If direct REQUIRES edges link a clause type to an in-force statute section, we retrieve that statute with a top score of 1.0. Otherwise, we fall back to a jurisdiction-partitioned FAISS vector index. Crucially, we enforce isolation-by-construction: Indian and UK laws never exist in the same graph or vector index. The backend runs on FastAPI with symmetric pipelines for contract checking and guided drafting, backed by deterministic heuristics that allow local execution without cloud LLM APIs."}
+\end{interviewbox}
+
+\subsection{The 2-Minute In-Depth Project Walkthrough}
+When an interviewer says \textit{"Tell me about your project and its key technical challenges,"} walk them through this 4-part structure:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{The Core Problem:} Business teams sign international contracts containing dangerous cross-border liability mismatches. Using raw LLMs results in statutory hallucination and foreign law citations.
+    \item \textbf{The Architectural Innovation (Graph-First RAG):} Rather than trusting unconstrained vector search, we prioritize explicit, curated statutory relationships in a NetworkX property graph before falling back to dense vector embeddings in FAISS.
+    \item \textbf{The Engineering Discipline (Isolation-by-Construction):} We physically partition data by country (\texttt{india.gpickle} vs \texttt{uk.gpickle}, \texttt{india.index} vs \texttt{uk.index}) and enforce an in-memory guardrail (\texttt{validate\_edge\_jurisdiction}) that raises \texttt{JurisdictionIsolationError} if foreign citations are attempted.
+    \item \textbf{The Reliability Strategy (Deterministic Fallbacks):} The platform is designed for zero-crash fault tolerance. If cloud LLMs (Gemini) or heavy machine learning models (PyTorch/Transformers) are unavailable, the entire system gracefully degrades to keyword heuristics, lexical Jaccard matching, and deterministic explanations.
+\end{enumerate}
+
+\section{The 5-Minute Whiteboard System Design}
+When asked to draw the system architecture on a whiteboard, sketch Figure~\ref{fig:whiteboard_design} and explain the flow from left to right.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.1cm and 1.3cm, auto,
+    wbcomp/.style={rectangle, draw=docketnavy, fill=docketlight, rounded corners=2mm, text width=3.4cm, text centered, minimum height=1.0cm, font=\sffamily\scriptsize\bfseries},
+    dbcomp/.style={cylinder, shape border rotate=90, draw=docketteal, fill=docketteal!10, aspect=0.25, text width=2.4cm, minimum height=1.1cm, font=\sffamily\tiny\bfseries},
+    line/.style={draw=docketnavy, -{Latex[length=2.5mm]}, thick}]
+
+    % Layer 1: Client
+    \node [wbcomp] (client) {React 18 SPA (Vite)\\CheckTab \& DraftTab\\\texttt{:5174}};
+
+    % Layer 2: Gateway
+    \node [wbcomp, right=1.6cm of client] (gateway) {FastAPI Gateway\\\texttt{routes\_check} / \texttt{draft}\\\texttt{:8000}};
+
+    % Layer 3: Pipeline Core
+    \node [wbcomp, below=1.0cm of gateway, text width=4.0cm] (orchestrator) {Pipeline Orchestrator\\\texttt{app/pipeline.py} (Stages 1--5)};
+
+    % Layer 4: Stages
+    \node [wbcomp, below left=1.2cm and 0.2cm of orchestrator] (stage12) {Ingestion \& Classification\\\texttt{parser.py} $\to$ \texttt{segmenter.py}\\\texttt{clause\_classifier.py}};
+    \node [wbcomp, below right=1.2cm and 0.2cm of orchestrator] (stage34) {GraphRAG \& Risk Scorer\\\texttt{hybrid\_retriever.py}\\\texttt{risk\_scorer.py}};
+
+    % Layer 5: Data Tier
+    \node [dbcomp, below=1.2cm of stage34] (graphs) {Isolated Graphs\\\texttt{india.gpickle}\\\texttt{uk.gpickle}};
+    \node [dbcomp, right=0.8cm of graphs] (faiss) {Isolated FAISS\\\texttt{india.index}\\\texttt{uk.index}};
+    \node [wbcomp, below=1.2cm of stage12, text width=3.0cm] (gemini) {Google Gemini 2.5\\(15s Thread Timeout)\\\texttt{gemini\_client.py}};
+
+    % Connections
+    \path [line] (client) -- node[above, font=\sffamily\tiny] {HTTP / Multipart} (gateway);
+    \path [line] (gateway) -- (orchestrator);
+    \path [line] (orchestrator) -- (stage12);
+    \path [line] (orchestrator) -- (stage34);
+    \path [line] (stage34) -- (graphs);
+    \path [line] (stage34) -- (faiss);
+    \path [line] (stage34) -- (gemini);
+\end{tikzpicture}
+\caption{The Interview Whiteboard Architecture Diagram.}
+\label{fig:whiteboard_design}
+\end{figure}
+
+\section{Core Architectural Trade-Off Defenses}
+
+\subsection{Why GraphRAG Over Pure Vector Search?}
+\begin{tradeoffbox}[Graph Traversal vs. Pure Dense Embeddings]
+\textbf{The Question:} \textit{"Why did you build a knowledge graph when you could have just embedded everything into a vector database?"}
+
+\textbf{Your Defense:}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Vector Search Limitations:} Vector similarity evaluates linguistic proximity, not legal hierarchy. A clause limiting breach damages will match general discussions of liability rather than Section 74 of the Indian Contract Act (liquidated damages).
+    \item \textbf{Knowledge Graph Precision:} In our NetworkX graph, an indemnification clause type connects directly to in-force statutory provisions via human-approved \texttt{REQUIRES} edges.
+    \item \textbf{The Synthesis:} We use a \textbf{Graph-First} approach. If a direct graph relationship exists, it is accepted with top authority ($1.0$). Scoped vector search in FAISS is used strictly as a secondary fallback for unmapped novel phrasing.
+\end{itemize}
+\end{tradeoffbox}
+
+\subsection{Why Physical Storage Partitioning Over Metadata Filtering?}
+\begin{tradeoffbox}[Physical Isolation vs. Database Query Filtering]
+\textbf{The Question:} \textit{"Why separate files (\texttt{india.index} vs \texttt{uk.index}) instead of a single database with \texttt{WHERE jurisdiction = 'india'}?"}
+
+\textbf{Your Defense:}
+\textit{"In enterprise legal technology, citing foreign law is an existential failure. Relying on software-level metadata filters leaves the system vulnerable to query filter bypass bugs, indexing synchronization lags, and embedding space cross-talk. By enforcing physical isolation-by-construction---separate NetworkX \texttt{.gpickle} files and separate FAISS indexes---cross-jurisdiction citation leakage is mathematically impossible at the storage layer. Furthermore, it allows updating India's statutory graph without taking down or risking UK operations."}
+\end{tradeoffbox}
+
+% =========================================================================
+% CHAPTER 2: SYSTEM ARCHITECTURE & EXACT CODEBASE MAPPING
+% =========================================================================
+\chapter{System Architecture and Exact Codebase Mapping}
+
+\section{Physical Component to File Mapping Matrix}
+To sound completely authentic in interviews, you must reference the exact physical files, classes, and functions from the repository.
+
+\begin{table}[htbp]
+\centering\small\sffamily
+\caption{Source Code Implementation Mapping Matrix}
+\label{tab:interview_code_map}
+\rowcolors{2}{tablelight}{white}
+\begin{tabularx}{\textwidth}{p{3.2cm} p{4.2cm} p{3.4cm} X}
+\toprule
+\textbf{Subsystem} & \textbf{Source File Path} & \textbf{Key Class / Function} & \textbf{Technical Responsibility} \\
+\midrule
+Document Ingestion & \texttt{backend/app/ingestion/parser.py} & \texttt{parse\_document()} & Dispatches PDF (\texttt{fitz}), DOCX (\texttt{docx}), and plain text streams. \\
+Clause Splitting & \texttt{backend/app/ingestion/segmenter.py} & \texttt{segment\_into\_clauses()} & Regex section heading and sentence boundary chunking. \\
+Clause Classifier & \texttt{backend/app/classification/} \texttt{clause\_classifier.py} & \texttt{ClauseClassifier.classify()} & Semantic categorization with deterministic keyword fallback. \\
+Deal Classifier & \texttt{backend/app/classification/} \texttt{deal\_type\_classifier.py} & \texttt{classify\_deal\_type()} & Zero-shot Gemini prompt with keyword fallback. \\
+Jurisdiction Guard & \texttt{backend/app/graph/validation.py} & \texttt{validate\_edge\_jurisdiction()} & Rejects foreign jurisdiction edges with fatal exception. \\
+Graph Retrieval & \texttt{backend/app/retrieval/} \texttt{hybrid\_retriever.py} & \texttt{retrieve\_grounding()} & Prioritizes graph traversal over FAISS vector fallback. \\
+Vector Search & \texttt{backend/app/retrieval/faiss\_index.py} & \texttt{search()} & Scoped FAISS \texttt{IndexFlatIP} with lexical fallback. \\
+Missing Clauses & \texttt{backend/app/scoring/} \texttt{missing\_clause\_checker.py} & \texttt{find\_missing\_clauses()} & Set difference against statutory checklist JSON. \\
+Risk Scorer & \texttt{backend/app/scoring/risk\_scorer.py} & \texttt{score\_clause\_risk()} & Evaluates Control, Foreseeability, Reliance standards. \\
+Pipeline Core & \texttt{backend/app/pipeline.py} & \texttt{run\_pipeline()} & Orchestrates end-to-end 5-stage legal auditing flow. \\
+Check Route & \texttt{backend/app/api/routes\_check.py} & \texttt{check\_contract()} & Multipart file upload handler and JSON report adapter. \\
+Draft Route & \texttt{backend/app/api/routes\_draft.py} & \texttt{draft\_contract()} & Guided interview handler and draft text generator. \\
+LLM Client & \texttt{backend/app/llm/gemini\_client.py} & \texttt{generate\_text()} & 15-second thread-pool-wrapped Gemini 2.5 Flash caller. \\
+Web Client & \texttt{frontend/src/api/client.js} & \texttt{runCheck()}, \texttt{runDraft()} & Frontend HTTP dispatch with animated 5-step progress. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{End-to-End Execution Trace: The Check Flow}
+When an interviewer asks: \textit{"Trace what happens when a user clicks 'Run risk check'"}, walk through these 7 deterministic steps:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Client Ingestion:} \texttt{CheckTab.jsx} triggers \texttt{runCheck()} in \texttt{client.js}. It builds a \texttt{FormData} object containing \texttt{jurisdiction}, \texttt{domain}, and the raw binary file.
+    \item \textbf{Transport \& Scope Validation:} \texttt{POST /api/check} in \texttt{routes\_check.py} canonicalizes inputs and checks \texttt{is\_supported(jurisdiction, domain)}. If invalid, it immediately halts with HTTP 400 (\texttt{UNSUPPORTED\_COMBINATION}).
+    \item \textbf{Byte Stream Parsing:} \texttt{parse\_document()} in \texttt{parser.py} inspects the file extension, loads \texttt{fitz} (PyMuPDF) in-memory, extracts text pages, and returns a \texttt{ParsedDocument}.
+    \item \textbf{Segmentation \& Classification:} \texttt{run\_pipeline()} in \texttt{pipeline.py} invokes:
+    \begin{itemize}
+        \item \texttt{segment\_into\_clauses()}: splits text into \texttt{RawClause} objects.
+        \item \texttt{\_classifier.classify()}: tags clauses into \texttt{ClassifiedClause} categories.
+        \item \texttt{tag\_lifecycle\_stage()}: assigns Signing, Performance, or Termination.
+    \end{itemize}
+    \item \textbf{Dynamic Graph Assembly:} \texttt{load\_static\_subgraph()} loads \texttt{india.gpickle}. \texttt{merge\_contract\_clauses()} adds transient \texttt{Clause} nodes linked via \texttt{HAS\_STAGE} edges.
+    \item \textbf{Grounding \& Scoring:} For each clause:
+    \begin{itemize}
+        \item \texttt{retrieve\_grounding()}: navigates \texttt{REQUIRES} edges to statutory sections (e.g., Section 27 of ICA).
+        \item \texttt{score\_clause\_risk()}: evaluates severity (\texttt{high}), risk standard (\texttt{reliance}), and disadvantaged party.
+        \item \texttt{generate\_plain\_english\_explanation()}: calls Gemini with a 15s timeout or outputs a deterministic fallback summary.
+    \end{itemize}
+    \item \textbf{Report Delivery:} \texttt{\_to\_report\_json()} formats the flags into Signing, Performance, and Termination buckets, delivering JSON to the React frontend.
+\end{enumerate}
+
+% =========================================================================
+% CHAPTER 3: DEEP TECHNICAL CONCEPTS & SPOKEN JUSTIFICATIONS
+% =========================================================================
+\chapter{Deep Technical Concepts and Spoken Justifications}
+
+\section{Concept 1: Knowledge Graphs \& NetworkX MultiDiGraph}
+\begin{conceptbox}[Why MultiDiGraph?]
+In standard directed graphs, at most one edge can connect node $u$ to node $v$. In legal ontologies, multiple directed relationships exist between identical nodes:
+$$\text{ClauseType} \xrightarrow{\text{REQUIRES}} \text{StatuteSection} \quad \text{and} \quad \text{ClauseType} \xrightarrow{\text{INVOKES}} \text{StatuteSection}$$
+NetworkX \texttt{MultiDiGraph} supports parallel directed edges distinguished by unique composite keys:
+$$\text{key} = \texttt{f"\{edge.type\}:\{source\_id\}:\{target\_id\}:\{count\}"}$$
+\end{conceptbox}
+\textbf{Complexity to Quote:}
+Node lookup is $O(1)$ amortized (hash table). Outgoing edge traversal is $O(\text{deg}^+(v))$. Because ontological out-degree is small ($\le 15$), graph traversal runs in $O(1)$ practical time.
+
+\section{Concept 2: Dense Vectors \& FAISS Inner Product Flat Index}
+\begin{conceptbox}[Cosine Similarity via IndexFlatIP]
+FAISS provides multiple index types (IVF, HNSW, Flat). Docket uses \texttt{IndexFlatIP} (Inner Product Flat Index).
+When vector embeddings $\mathbf{q}$ and $\mathbf{v}$ are unit $L_2$-normalized ($\|\mathbf{q}\|_2 = \|\mathbf{v}\|_2 = 1.0$):
+$$\text{Sim}_{\text{cosine}}(\mathbf{q}, \mathbf{v}) = \frac{\mathbf{q} \cdot \mathbf{v}}{\|\mathbf{q}\|_2 \|\mathbf{v}\|_2} = \mathbf{q} \cdot \mathbf{v}$$
+Inner product on normalized vectors is mathematically identical to Cosine Similarity. \texttt{IndexFlatIP} performs exact brute-force search with zero quantization loss, which is essential for legal precision.
+\end{conceptbox}
+
+\section{Concept 3: Isolation-by-Construction}
+\begin{conceptbox}[The Programmatic Guardrail]
+Jurisdiction isolation is not a prompt instruction; it is an enforced software invariant:
+\begin{lstlisting}[language=Python]
+def validate_edge_jurisdiction(graph, edge, expected_jurisdiction):
+    if edge.type in {"REQUIRES", "INVOKES", "AMENDED_BY"}:
+        if edge.jurisdiction != expected_jurisdiction:
+            raise JurisdictionIsolationError(
+                f"Rejected {edge.type} edge: edge jurisdiction "
+                f"'{edge.jurisdiction}' does not match contract '{expected_jurisdiction}'."
+            )
+\end{lstlisting}
+\end{conceptbox}
+
+\section{Concept 4: Contract Lifecycle Stages \& Risk Standards}
+\begin{conceptbox}[The Three Operational Stages \& Risk Standards]
+\textbf{Lifecycle Stages:}
+\begin{itemize}
+    \item \textbf{Signing:} Formation, capacity, governing law, execution authority.
+    \item \textbf{Performance:} Daily operational covenants, data protection, confidentiality.
+    \item \textbf{Termination:} Breach, remedies, post-termination restrictions, liquidated damages.
+\end{itemize}
+\textbf{Risk Allocation Standards:}
+\begin{itemize}
+    \item \textbf{Control Doctrine:} Party with operational control bears the risk.
+    \item \textbf{Foreseeability Doctrine (\textit{Hadley v Baxendale}):} Damages limited to foreseeable consequences.
+    \item \textbf{Reliance Doctrine:} Protects innocent parties relying on explicit covenants.
+\end{itemize}
+\end{conceptbox}
+
+% =========================================================================
+% CHAPTER 4: THE 45 INTERVIEW QUESTIONS & MODEL ANSWERS
+% =========================================================================
+\chapter{The 45 Essential Interview Questions and Model Answers}
+
+\section{Group 1: Project Overview and Problem Statement}
+
+\paragraph{Q1: What does Docket do in simple business terms?}
+\textbf{Model Answer:}
+\textit{"Docket is an automated contract intelligence tool. You upload an agreement, and within two seconds it highlights dangerous clauses, identifies which party is commercially disadvantaged, flags missing mandatory terms, and cites the exact statutory laws of India or the UK that govern those clauses."}
+
+\paragraph{Q2: Why is automated contract review a difficult engineering problem?}
+\textbf{Model Answer:}
+\textit{"Unlike programming languages which have formal grammars, legal prose is nuanced and open-textured. Furthermore, enforceability depends strictly on the governing law. A non-compete clause valid under Delaware law is void under Section 27 of the Indian Contract Act. Reconciling natural language with rigid statutory boundaries is the central engineering challenge."}
+
+\paragraph{Q3: What jurisdictions and contract domains are currently supported?}
+\textbf{Model Answer:}
+\textit{"We support India and the UK across two domains: NDA/Service Agreements and Rental/Tenancy Agreements. For the US, we support NDA/Service Agreements only. US residential tenancy law is excluded because it varies by individual municipality and state, making a federal static graph legally unsound."}
+
+\paragraph{Q4: What happens if a user submits an unsupported combination like US + Rental?}
+\textbf{Model Answer:}
+\textit{"In \texttt{app/config.py}, we define a canonical matrix \texttt{SUPPORTED\_COMBOS}. Before parsing begins, the API route calls \texttt{is\_supported(jurisdiction, domain)}. If unsupported, the backend immediately halts and raises an HTTP 400 exception with error code \texttt{UNSUPPORTED\_COMBINATION}."}
+
+\paragraph{Q5: What is the difference between the Check flow and the Draft flow?}
+\textbf{Model Answer:}
+\textit{"In Check, the user uploads an existing third-party contract. In Draft, the user answers a guided questionnaire, and the backend assembles a draft from a vetted clause bank. Crucially, both flows converge on the exact same 5-stage legal verification pipeline in \texttt{app/pipeline.py}, ensuring freshly drafted text is audited before download."}
+
+\section{Group 2: System Design and Distributed Architecture}
+
+\paragraph{Q6: Why did you choose FastAPI over traditional Python frameworks like Django or Flask?}
+\textbf{Model Answer:}
+\textit{"FastAPI natively supports Python's asynchronous event loop via Starlette and Uvicorn, preventing worker thread starvation during I/O operations like multipart file streaming and remote LLM calls. It also integrates Pydantic V2 for automated runtime data validation and generates interactive Swagger documentation directly from type hints."}
+
+\paragraph{Q7: Why not store all statutes in a single PostgreSQL database with pgvector?}
+\textbf{Model Answer:}
+\textit{"Relational databases require multi-table JOIN cascades that degrade exponentially with traversal depth. A property knowledge graph allows multi-hop statutory traversals with $O(\text{deg}^+(v))$ efficiency. Furthermore, by physically partitioning our knowledge graphs and vector indexes into discrete, per-country files on disk, we achieve mathematical isolation-by-construction, guaranteeing zero cross-jurisdiction leakage."}
+
+\paragraph{Q8: How does the system handle high-concurrency file uploads without exhausting memory?}
+\textbf{Model Answer:}
+\textit{"FastAPI uses Starlette's \texttt{UploadFile}, which automatically spools files larger than 1MB to temporary disk storage rather than buffering the entire payload in RAM. \texttt{PyMuPDF} streams page text incrementally. For production, we would terminate file uploads at an S3 pre-signed URL and pass only an object reference to our worker queue."}
+
+\paragraph{Q9: What is the single biggest architectural limitation of Docket today, and how would you fix it?}
+\textbf{Model Answer:}
+\textit{"Synchronous request processing. The \texttt{POST /api/check} endpoint executes the entire 5-stage pipeline inside the HTTP request-response cycle. While fast for a 5-page NDA ($<2$ seconds), a 50-page complex agreement risks timing out against reverse proxies like NGINX. To resolve this, I would decouple the architecture using Celery and RabbitMQ, returning an immediate 202 Accepted status with a job ticket."}
+
+\paragraph{Q10: Where would you introduce caching to optimize throughput?}
+\textbf{Model Answer:}
+\textit{"At two locations in Redis: First, Content-Hash Caching at the ingestion layer: if a user uploads a known vendor NDA whose SHA-256 matches an existing record, we return the cached report instantly ($O(1)$). Second, Query Embedding Caching: caching 768-dimensional embeddings of frequent clauses to eliminate repeated transformer inferences."}
+
+\paragraph{Q11: How would you scale the system to 1,000,000 registered users?}
+\textbf{Model Answer:}
+\textit{"By decoupling into three tiers: (1) An auto-scaling pool of stateless FastAPI web gateways behind an AWS ALB, (2) An asynchronous worker pool running Celery workers on ECS/Kubernetes, and (3) Migrating static graphs to a distributed Neo4j AuraDB cluster and local FAISS files to a partitioned Qdrant cluster."}
+
+\paragraph{Q12: How do you prevent circular dependency imports in a multi-package Python application?}
+\textbf{Model Answer:}
+\textit{"First, centralizing shared schemas into leaf modules with zero dependencies on other application packages (\texttt{app/config.py} and \texttt{app/graph/schema.py}). Second, enforcing unidirectional import flows: API routes import the pipeline, the pipeline imports classification, but classification never imports API routes. Third, using runtime deferred imports for optional heavy libraries."}
+
+\section{Group 3: Information Retrieval, Graph Theory, and GraphRAG}
+
+\paragraph{Q13: What is GraphRAG, and why is it superior to standard Vector RAG for legal analysis?}
+\textbf{Model Answer:}
+\textit{"Standard Vector RAG measures topical similarity in language, not statutory authority. A query regarding liability caps might retrieve general judicial discussions on liability rather than Section 74 of the Indian Contract Act. GraphRAG combines structural graph traversal with vector retrieval, prioritizing direct, human-approved \texttt{REQUIRES} edges in our static knowledge graph before falling back to vector similarity."}
+
+\paragraph{Q14: Why did you choose NetworkX instead of an enterprise graph database like Neo4j?}
+\textbf{Model Answer:}
+\textit{"For our current scale, NetworkX was the optimal choice: it is a lightweight, in-memory property graph engine requiring zero external infrastructure. The entire statutory graph for India serializes into a compact \texttt{.gpickle} file that loads in milliseconds and executes edge lookups in $O(1)$ amortized time. Migrating to Neo4j becomes necessary only when storing millions of dynamic customer contracts."}
+
+\paragraph{Q15: How does FAISS work internally, and why did you select \texttt{IndexFlatIP}?}
+\textbf{Model Answer:}
+\textit{"FAISS computes dense vector similarity. We selected \texttt{IndexFlatIP} because it computes exact dot products between query vectors and database vectors. In our retrieval pipeline, we normalize all embeddings to unit $L_2$ norm ($\|\mathbf{v}\|_2 = 1.0$), making the inner product mathematically identical to Cosine Similarity with zero quantization or clustering distortion."}
+
+\paragraph{Q16: What happens when the embedding model is unavailable or cannot run on the host machine?}
+\textbf{Model Answer:}
+\textit{"In \texttt{app/retrieval/faiss\_index.py}, we engineered an automated lexical fallback. If PyTorch or HuggingFace libraries are absent, the system catches the exception and computes lexical Jaccard overlap scores across token sets. This ensures that the hybrid retrieval engine never throws an unhandled exception."}
+
+\paragraph{Q17: What is the time complexity of retrieving citations for an uploaded contract?}
+\textbf{Model Answer:}
+\textit{"Let $N$ be the number of clauses. For each clause, we execute an out-edge graph lookup taking $O(\text{deg}^+(v))$ time. Because legal clause types link to at most 5--10 statutory sections, graph retrieval is $O(1)$ per clause. If vector fallback is invoked, FAISS computes inner products against $M$ statute vectors of dimension $D=768$, taking $O(M \cdot D)$ time. Total retrieval time is $O(N \cdot (\text{deg}^+(v) + M \cdot D))$."}
+
+\paragraph{Q18: What is a 'laziness failure mode' in legal evaluation harnesses?}
+\textbf{Model Answer:}
+\textit{"A model or heuristic that outputs 'no risk found' on every document can achieve deceptively high precision and recall on unbalanced test sets. In \texttt{backend/eval/run\_eval.py}, we define a \texttt{laziness\_score} that specifically measures the fraction of known-risky contracts the pipeline incorrectly passes as clean."}
+
+\section{Group 4: Artificial Intelligence, LLMs, and Hallucination Mitigation}
+
+\paragraph{Q19: How does Docket prevent LLMs from hallucinating non-existent statutory sections?}
+\textbf{Model Answer:}
+\textit{"Through Constrained Context Grounding. We never ask an LLM to generate legal citations from its pre-trained parametric memory. Citations are retrieved deterministically by our GraphRAG engine from verified statutes in our JSON corpus. When Google Gemini is invoked, it receives the retrieved statute snippets directly in its prompt with a strict directive: 'Use the provided grounding snippets as the absolute source of truth.' If the model fails, the system outputs a deterministic fallback explanation."}
+
+\paragraph{Q20: Why did you wrap external Gemini API calls in a ThreadPoolExecutor with a 15-second timeout?}
+\textbf{Model Answer:}
+\textit{"Cloud LLM APIs are subject to network jitter, rate limiting, and remote outages. In Python, an un-timeouted network call can hang a thread indefinitely. By wrapping \texttt{\_call\_model} inside a \texttt{ThreadPoolExecutor(max_workers=1)} with a strict 15-second timeout, we guarantee that if Gemini does not respond, the call aborts and the pipeline seamlessly returns our deterministic fallback explanation."}
+
+\paragraph{Q21: How does the system evaluate Risk Allocation Standards?}
+\textbf{Model Answer:}
+\textit{"In \texttt{app/scoring/risk\_scorer.py}, we evaluate clauses against Control, Foreseeability, and Reliance standards. If a clause involves strict secrecy or trade secrets, it is evaluated under the Reliance Standard. If a clause involves uncapped indemnification, it is evaluated under the Foreseeability Standard (\textit{Hadley v Baxendale}). Clauses violating these standards are flagged with high or medium severity."}
+
+\paragraph{Q22: How does the Missing Clause Checker work?}
+\textbf{Model Answer:}
+\textit{"In \texttt{app/scoring/missing\_clause\_checker.py}, we implement missing clause detection via mathematical set difference. For a given jurisdiction and domain, we load a checklist JSON defining required clause types. We compute:
+$$S_{\text{missing}} = S_{\text{required}} \setminus S_{\text{present}}$$
+Any required clause not present in the contract is immediately surfaced as a 'missing' severity flag."}
+
+\paragraph{Q23: Why is the LLM prohibited from deciding clause severity directly?}
+\textbf{Model Answer:}
+\textit{"Generative LLMs are non-deterministic and can assign different severity ratings to identical clauses across runs. To guarantee compliance-grade reproducibility, clause severity is assigned by deterministic rules and statutory checklist comparisons, while the LLM is restricted to synthesizing plain-English explanations."}
+
+\section{Group 5: Backend Engineering, Python, and Concurrency}
+
+\paragraph{Q24: What is the Python GIL, and how does it impact Docket?}
+\textbf{Model Answer:}
+\textit{"The GIL (Global Interpreter Lock) in CPython prevents multiple native threads from executing Python bytecodes simultaneously. In Docket, CPU-intensive operations such as regex parsing and segmentation cannot execute in parallel across multiple CPU cores within a single Python process. However, for I/O-bound operations (file streaming, remote API calls), the GIL is released. In production, we achieve true CPU parallelism by running multiple independent Uvicorn worker processes managed by Gunicorn."}
+
+\paragraph{Q25: Why did you use Python Dataclasses instead of Pydantic for internal pipeline entities?}
+\textbf{Model Answer:}
+\textit{"We use Pydantic models at the API gateway layer (\texttt{routes\_draft.py}) because Pydantic excels at input sanitization and JSON validation from network streams. However, inside our core processing pipeline (\texttt{RawClause}, \texttt{RiskFlag}), we use standard Python \texttt{@dataclass}. Standard dataclasses have virtually zero instantiation overhead, significantly improving throughput when processing contracts containing hundreds of clauses."}
+
+\paragraph{Q26: What is the difference between shallow copying and deep copying, and where is it relevant?}
+\textbf{Model Answer:}
+\textit{"A shallow copy constructs a new collection but references original child objects; a deep copy recursively duplicates every object. In \texttt{build\_dynamic\_graph.py}, when we load our static statutory graph (\texttt{india.gpickle}), we must never allow transient, contract-specific \texttt{Clause} nodes to mutate the shared base graph. We instantiate a runtime multigraph to ensure dynamic edges for Contract A do not leak into Contract B."}
+
+\paragraph{Q27: How do you handle document parsing errors when users upload password-protected PDFs?}
+\textbf{Model Answer:}
+\textit{"In \texttt{app/ingestion/parser.py}, we wrap PDF ingestion in a multi-tier try-except block. If PyMuPDF encounters an encrypted stream or unsupported font encoding, it catches the exception and falls back to a byte-level printable ASCII filter that extracts readable characters without crashing the server."}
+
+\paragraph{Q28: Why does the segmenter use character cursors during regex splitting?}
+\textbf{Model Answer:}
+\textit{"By maintaining \texttt{cursor = end} across chunks, the segmenter avoids repeated full-string scans ($O(L^2)$) and eliminates string allocation copies, keeping memory usage minimal and tracking exact character coordinates for front-end document highlighting."}
+
+\paragraph{Q29: How does the system handle multi-language contracts?}
+\textbf{Model Answer:}
+\textit{"Currently, Docket is locked to English-language commercial agreements. If a non-English contract is uploaded, our ASCII-cleaning fallback removes non-Latin characters, which triggers the \texttt{EMPTY\_DOCUMENT} validation guard. Multi-language support via cross-lingual embeddings (like XLM-RoBERTa) is part of our future roadmap."}
+
+\section{Group 6: Operating Systems, Networking, and Infrastructure}
+
+\paragraph{Q30: Explain how \texttt{start-dev.ps1} resolves stale socket states on Windows.}
+\textbf{Model Answer:}
+\textit{"On Windows, when a development process terminates abruptly, TCP sockets can linger in an orphaned listening state. \texttt{start-dev.ps1} uses \texttt{Get-NetTCPConnection -LocalPort \$Port} to query the Windows TCP table, extracts the unique \texttt{OwningProcess} PID, and calls \texttt{Stop-Process -Id \$id -Force} across ports 8000, 5173, 5174, and 4173 before launching Uvicorn or Vite."}
+
+\paragraph{Q31: What is CORS, why does it occur in Docket, and how did you resolve it?}
+\textbf{Model Answer:}
+\textit{"Cross-Origin Resource Sharing is a browser security mechanism that restricts web applications running at one origin from requesting resources from a different origin. In Docket, our React frontend runs on \texttt{:5174}, while our FastAPI backend listens on \texttt{:8000}. When the frontend makes a \texttt{fetch()} request, the browser sends an HTTP \texttt{OPTIONS} preflight request. We resolved this by mounting Starlette's \texttt{CORSMiddleware} in \texttt{app/main.py}, explicitly whitelisting development origins."}
+
+\paragraph{Q32: What happens under the hood during an HTTP Multipart Form Data upload?}
+\textbf{Model Answer:}
+\textit{"Unlike \texttt{application/json} which transmits a single serialized string, \texttt{multipart/form-data} streams arbitrary binary payloads divided by a unique boundary string delimiter. We use multipart for \texttt{/api/check} because it allows streaming raw PDF bytes alongside text metadata without base64 encoding overhead, reducing payload size by 33\%."}
+
+\paragraph{Q33: How would you containerize Docket using Docker for production deployment?}
+\textbf{Model Answer:}
+\textit{"Using a multi-stage Dockerfile: Stage 1 (Frontend Builder) uses \texttt{node:18-alpine} to compile static bundles into \texttt{frontend/dist}. Stage 2 (Production Runtime) uses \texttt{python:3.12-slim}, installs MuPDF C-libraries, installs Python wheels with \texttt{--no-cache-dir}, and copies backend source code and pre-compiled graph data. An NGINX reverse proxy serves static assets and routes \texttt{/api/*} to Uvicorn."}
+
+\paragraph{Q34: How do you design APIs to maintain backward compatibility?}
+\textbf{Model Answer:}
+\textit{"By establishing strict JSON response schemas where fields are additive. In \texttt{\_to\_report\_json()}, the top-level structure (\texttt{summary}, \texttt{stages}) remains invariant. If new fields are added (e.g., \texttt{confidenceScore}), older client versions simply ignore them without crashing."}
+
+\section{Group 7: Security, Isolation, and Failure Modes}
+
+\paragraph{Q35: What is the single most important security guardrail in Docket?}
+\textbf{Model Answer:}
+\textit{"The \texttt{validate\_edge\_jurisdiction()} function in \texttt{app/graph/validation.py}. It intercepts all \texttt{REQUIRES}, \texttt{INVOKES}, and \texttt{AMENDED\_BY} edges, ensuring their declared jurisdiction matches the contract's expected jurisdiction. If a mismatch occurs, it raises \texttt{JurisdictionIsolationError}, preventing legal data contamination."}
+
+\paragraph{Q36: What is the security risk of using Python pickle files, and how would you fix it?}
+\textbf{Model Answer:}
+\textit{"Pickle streams can execute arbitrary code during deserialization via the \texttt{\_\_reduce\_\_} method if the source file is tampered with. In production, I would migrate static graph storage to a safe format such as GraphML, JSON-graph, or an embedded SQLite database."}
+
+\paragraph{Q37: How do you test jurisdiction isolation automatically in CI?}
+\textbf{Model Answer:}
+\textit{"In \texttt{backend/tests/test\_jurisdiction\_isolation.py}, we use \texttt{pytest.raises(JurisdictionIsolationError)} to deliberately construct cross-jurisdiction edges (e.g., linking an Indian clause to a UK Consumer Rights Act section) and verify that the validation guard successfully rejects them."}
+
+\paragraph{Q38: What would happen if an Indian contract cites both Indian and English governing law?}
+\textbf{Model Answer:}
+\textit{"This is a 'floating governing law' clause, which is legally pathological. Docket's \texttt{detect\_jurisdiction\_from\_text()} scans for conflicting governing law patterns. If multiple strong indicators conflict, it returns \texttt{None}, forcing the user to manually select the authoritative jurisdiction on the frontend before auditing begins."}
+
+\paragraph{Q39: What would you do if a court issues a landmark ruling invalidating a statute section?}
+\textbf{Model Answer:}
+\textit{"Because Docket uses a declarative Knowledge Graph, updating the legal logic does not require retraining an ML model. A legal analyst simply updates the JSON file, changes the status to \texttt{'repealed'}, or adds an \texttt{AMENDED\_BY} edge. Rebuilding the static graph takes less than 30 seconds."}
+
+\section{Group 8: Behavioral, Resume Defense, and Trade-Offs}
+
+\paragraph{Q40: What did you implement yourself versus using external libraries?}
+\textbf{Model Answer:}
+\textit{"We utilized open-source libraries for commodity primitives: \texttt{NetworkX} for in-memory graph operations, \texttt{FAISS} for vector inner products, \texttt{PyMuPDF} for PDF decoding, \texttt{FastAPI} for ASGI routing, and \texttt{React} for the UI. Everything built on top---the GraphRAG hybrid retrieval algorithm, the jurisdiction isolation guardrail, the clause segmentation regex, the CLM lifecycle state mapping, the deterministic risk scoring matrix, and the port cleanup automation---is our own custom engineering."}
+
+\paragraph{Q41: Did you fine-tune Legal-BERT on CUAD yourself?}
+\textbf{Model Answer:}
+\textit{"No. The repository defines the interface for a fine-tuned Legal-BERT classifier in \texttt{clause\_classifier.py}, but in the current running deployment, we implemented a deterministic keyword heuristic. We made this explicit engineering decision so the platform runs with zero external model weights, zero download delays, and deterministic predictability."}
+
+\paragraph{Q42: Were the statutory knowledge graphs extracted automatically by an LLM?}
+\textbf{Model Answer:}
+\textit{"No, and deliberately so. Extracting authoritative legal relationships using an unconstrained LLM introduces hallucinated legal citations. We wrote extraction scripts to parse official legislation PDFs into structured JSON, but required human legal review before compiling graphs. In fact, \texttt{build\_static\_graphs.py} enforces a programmatic \textbf{Human Signoff Gate} that refuses to build without explicit human confirmation."}
+
+\paragraph{Q43: What was the most frustrating bug you encountered and how did you solve it?}
+\textbf{Model Answer:}
+\textit{"The Windows TCP zombie port collision issue. During rapid local iteration, terminating a dev server left background processes holding port 5174. When Vite restarted, it silently bound to 5175, while browser tabs stayed pointed to 5174, resulting in mysterious blank screens and 404 errors. I solved this by writing \texttt{start-dev.ps1}, which queries the Windows TCP connection table, forces process termination on stale PIDs, and runs Vite with \texttt{--strictPort}."}
+
+\paragraph{Q44: What metrics would you track in production to monitor pipeline health?}
+\textbf{Model Answer:}
+\textit{"Four core metrics: (1) P99 Latency per pipeline stage (parsing, classification, retrieval), (2) LLM Fallback Rate (percentage of requests falling back to deterministic rules), (3) Zero-Citation Rate (clauses returning no statutory grounding), and (4) HTTP 400 error distribution (identifying unsupported user inputs)."}
+
+\paragraph{Q45: Why should our team hire you based on this project?}
+\textbf{Model Answer:}
+\textit{"Because Docket demonstrates that I do not just build naive AI wrappers around third-party APIs. I understand how to architect systems with strict domain boundaries, implement graph theory to prevent hallucination, design deterministic fallbacks for high availability, and write clean, decoupled, production-grade code across the full stack."}
+
+% =========================================================================
+% CHAPTER 5: RESUME STRATEGY, RAPID REVISION & FATAL TRAPS
+% =========================================================================
+\chapter{Resume Strategy, Rapid Revision and Fatal Traps}
+
+\section{Resume Defense: What to Claim vs. What NOT to Claim}
+
+\subsection{What You Can Confidently Claim on Your Resume}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{"Architected a Graph-First Hybrid Retrieval (GraphRAG) engine"} combining property graphs (NetworkX) and dense vector indexing (FAISS) to ground legal risk analysis in statutory law.
+    \item \textbf{"Engineered an Isolation-by-Construction security architecture"} that mathematically eliminates cross-jurisdictional legal hallucination between Indian and UK statutory frameworks.
+    \item \textbf{"Designed a fault-tolerant, dual-tier API pipeline"} using FastAPI and React, featuring deterministic rule fallbacks that guarantee 100\% system availability without external cloud LLM dependencies.
+    \item \textbf{"Implemented cross-format document parsing"} supporting PDF, DOCX, and text streams with automated character boundary alignment and error-tolerant binary decoding.
+\end{itemize}
+
+\subsection{Ten Fatal Interview Mistakes to Avoid}
+\begin{mistakebox}[The 10 Deadly Interview Pitfalls]
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Do NOT claim that you fine-tuned Legal-BERT.} State clearly that the interface exists, but you deployed a deterministic keyword fallback for zero-dependency execution.
+    \item \textbf{Do NOT claim that knowledge graphs were automatically generated by an LLM.} Emphasize that legal graphs require human verification; you implemented a \textbf{Human Signoff Gate} in \texttt{build\_static\_graphs.py}.
+    \item \textbf{Do NOT forget the distinction between Check and Draft flows.} Both flows execute the exact same Stage 2--5 pipeline in \texttt{app/pipeline.py}.
+    \item \textbf{Do NOT say that jurisdiction isolation is handled by an LLM prompt.} It is enforced in code via \texttt{app/graph/validation.py} using \texttt{JurisdictionIsolationError}.
+    \item \textbf{Do NOT claim that FAISS is running a massive distributed vector cluster.} It is an in-memory \texttt{IndexFlatIP} instance partitioned per jurisdiction.
+    \item \textbf{Do NOT overlook the Windows port-conflict resolution.} Explain how \texttt{start-dev.ps1} terminates stale background listeners on ports 8000 and 5174.
+    \item \textbf{Do NOT confuse Cosine Similarity with Inner Product.} Explain that for $L_2$-normalized vectors, Inner Product is mathematically identical to Cosine Similarity.
+    \item \textbf{Do NOT say that Model Acts are part of active law.} Explain that un-enacted model laws are isolated in \texttt{model\_not\_in\_force/} and excluded from the active legal graph.
+    \item \textbf{Do NOT claim production readiness for multi-million concurrent users.} Acknowledge that the current architecture is an evaluated local scaffold with an established distributed scaling roadmap.
+    \item \textbf{Do NOT say that LLMs generate statutory citations.} Citations are retrieved deterministically from statutory JSON text; LLMs only synthesize plain-English summaries.
+\end{enumerate}
+\end{mistakebox}
+
+\section{Five-Minute Pre-Interview Rapid Revision Cheat Sheet}
+\begin{revisionbox}[The Golden Rules of Docket]
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Core Identity:} Docket is a cross-jurisdictional contract risk checker and drafting assistant covering India, the UK, and the US.
+    \item \textbf{Scope Matrix:} India (NDA \& Rental), UK (NDA \& Rental), US (NDA only).
+    \item \textbf{The Core Innovation:} \textbf{Isolation-by-Construction}. Graphs and vector indexes are physically partitioned by jurisdiction. Cross-jurisdictional citations are mathematically impossible.
+    \item \textbf{Retrieval Strategy:} \textbf{Graph-First Hybrid RAG}. Outgoing \texttt{REQUIRES} edges in NetworkX are prioritized ($1.0$ score) before falling back to isolated FAISS vector similarity.
+    \item \textbf{Fault Tolerance:} 100\% operational deterministic fallback engine. Runs locally without external LLM APIs, embedding downloads, or network connections.
+    \item \textbf{API Gateway:} FastAPI asynchronous service mounted with CORS middleware and Pydantic input validation.
+    \item \textbf{Frontend Stack:} React 18 SPA bundled with Vite, featuring dual Check/Draft flows and a 5-stage visual progress tracker.
+    \item \textbf{Statutory Corpora Covered:} Real extracted statutes from official sources: 12 Indian Acts (ICA 1872, DPDP 2023, etc.) and 15 UK Acts (CRA 2015, UCTA 1977, etc.).
+\end{enumerate}
+\end{revisionbox}
+
+\section{Core Technical Glossary for Interviews}
+\begin{description}[leftmargin=3.2cm, style=nextline]
+    \item[GraphRAG] A retrieval-augmented generation paradigm that traverses structured knowledge graphs to retrieve authoritative domain entities before consulting dense vector embeddings.
+    \item[Isolation-by-Construction] An architectural security design where sensitive boundaries (such as national jurisdictions) are partitioned at the physical storage layer rather than relying on software query filters.
+    \item[NetworkX] A high-performance Python library for the creation, manipulation, and study of the structure, dynamics, and functions of complex networks.
+    \item[FAISS] Facebook AI Similarity Search. A C++ library with Python bindings optimized for efficient similarity search and clustering of dense high-dimensional vectors.
+    \item[\texttt{IndexFlatIP}] An exact, brute-force FAISS index structure that evaluates similarity via uncompressed vector Inner Products.
+    \item[PyMuPDF (\texttt{fitz})] A high-performance Python binding for the MuPDF rendering engine used for rapid text extraction and PDF layout inspection.
+    \item[Legal-BERT] A domain-specific BERT language model pre-trained on diverse legal corpora (legislation, court cases, contracts) to understand legal syntax.
+    \item[CUAD] Contract Understanding Atticus Dataset. A curated, open-source dataset of more than 500 commercial agreements labeled across 41 contract categories.
+    \item[Pydantic] A data validation and settings management library for Python that enforces type hints at runtime and produces user-friendly error messages.
+    \item[FastAPI] A modern, high-performance web framework for building APIs with Python 3.8+ based on standard Python type hints and Starlette.
+    \item[Uvicorn] A lightning-fast, lightweight ASGI web server implementation for Python, built on \texttt{uvloop} and \texttt{httptools}.
+    \item[Vite] A next-generation frontend build tool that provides a fast development server using native ES modules and pre-bundles dependencies with esbuild.
+    \item[CLM] Contract Lifecycle Management. The automated management of a contract from initiation, negotiation, and execution (Signing), through active governance (Performance), to expiration or renewal (Termination).
+    \item[Restraint of Trade] A common law doctrine codified under Section 27 of the Indian Contract Act, 1872, rendering void any agreement restraining lawful trade or profession.
+    \item[CORS] Cross-Origin Resource Sharing. An HTTP-header-based mechanism that allows a server to indicate any origins other than its own from which a browser should permit loading resources.
+    \item[Jaccard Similarity] A statistical metric used to measure the diversity and similarity of sample sets, defined as the size of the intersection divided by the size of the union.
+    \item[Inner Product] The dot product of two vectors. When applied to unit-normalized vectors, it evaluates exact Cosine Similarity without square root calculations.
+    \item[Graceful Degradation] The ability of an engineering system to maintain limited functionality even when a large portion of it has been destroyed or becomes unresponsive.
+\end{description}
+
+\vfill
+\begin{center}
+    {\sffamily\small\color{docketslate}--- End of Technical Interview Master Manual: Docket ---}
+\end{center}
+
+\end{document}

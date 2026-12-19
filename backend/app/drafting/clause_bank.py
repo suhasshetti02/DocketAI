@@ -4,6 +4,7 @@ assemble from a hand-vetted clause bank -> run through the identical
 Stage 2-5 check pipeline used for Check.
 """
 import json
+import re
 
 from app.config import CLAUSE_BANK_DIR, canonical_domain, canonical_jurisdiction
 
@@ -27,7 +28,7 @@ def load_clause_bank(jurisdiction: str, domain: str) -> dict:
     normalized_jurisdiction = canonical_jurisdiction(jurisdiction)
     normalized_domain = canonical_domain(domain)
     path = CLAUSE_BANK_DIR / f"{normalized_jurisdiction}__{normalized_domain}.json"
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -39,8 +40,75 @@ def _pick_answer(answers: dict, keys: tuple[str, ...], default: str) -> str:
     return default
 
 
+
+# Optional commercial preferences: key -> (camelCase alias, per-jurisdiction defaults).
+_OPTIONAL_DEFAULTS: dict[str, dict[str, dict[str, str]]] = {
+    "nda_service": {
+        "liability_cap_months": {"alias": "liabilityCapMonths", "default": "12"},
+        "dispute_method": {"alias": "disputeMethod", "default": "arbitration"},
+        "confidentiality_years": {"alias": "confidentialityYears", "default": "3"},
+    },
+    "rental_tenancy": {
+        "monthly_rent": {"alias": "monthlyRent", "default": "INR 25,000", "uk": "GBP 1,400"},
+        "rent_due_day": {"alias": "rentDueDay", "default": "5th", "uk": "1st"},
+        "property_address": {
+            "alias": "propertyAddress",
+            "default": "the residential premises specified in Schedule A",
+        },
+    },
+}
+
+
+def _render(template: str, values: dict[str, str]) -> str:
+    """Substitute {placeholders}; unknown tokens are left intact rather than raising."""
+    return re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), template)
+
+
 def assemble_draft(jurisdiction: str, domain: str, answers: dict) -> str:
-    """Build a deterministic draft honoring both snake_case and camelCase interview keys."""
+    """Render the JSON clause bank into numbered sections using interview answers plus defaults."""
+    jurisdiction = canonical_jurisdiction(jurisdiction)
+    normalized_domain = canonical_domain(domain)
+    try:
+        bank = load_clause_bank(jurisdiction, normalized_domain)
+    except FileNotFoundError:
+        return _assemble_legacy(jurisdiction, normalized_domain, answers)
+
+    values: dict[str, str] = {
+        "party_a": _pick_answer(answers, ("party_a", "partyA"), "Disclosing Party"),
+        "party_b": _pick_answer(answers, ("party_b", "partyB"), "Receiving Party"),
+        "scope": _pick_answer(answers, ("scope",), "the engagement described in the statement of work"),
+        "landlord": _pick_answer(answers, ("landlord",), "Landlord"),
+        "tenant": _pick_answer(answers, ("tenant",), "Tenant"),
+        "term": _pick_answer(answers, ("term_months", "term"), "12" if normalized_domain == "nda_service" else "11"),
+        "deposit_amount": _pick_answer(answers, ("deposit_amount", "deposit"), "0"),
+        "renewal_notice_days": _pick_answer(answers, ("renewal_notice_days", "renewalNotice"), "30"),
+    }
+    auto_renew = _pick_answer(answers, ("auto_renew", "autoRenew"), "No").capitalize()
+    values["auto_renew"] = auto_renew
+    values["renewal_sentence"] = (
+        "This Agreement shall renew automatically for further periods equal to the initial term unless "
+        "either party gives the other 30 days prior written notice of non-renewal."
+        if auto_renew == "Yes"
+        else "This Agreement shall not renew automatically; any renewal requires the written agreement of both parties."
+    )
+    for key, spec in _OPTIONAL_DEFAULTS.get(normalized_domain, {}).items():
+        values[key] = _pick_answer(answers, (key, spec["alias"]), spec.get(jurisdiction, spec["default"]))
+
+    sections: list[str] = [bank.get("title", "Agreement")]
+    if bank.get("preamble"):
+        sections.append(_render(bank["preamble"], values))
+    for number, clause in enumerate(bank["clauses"], start=1):
+        template = clause["template"]
+        variant_key = clause.get("variantKey")
+        if variant_key:
+            choice = values.get(variant_key, "").strip().lower()
+            template = clause.get("templateVariants", {}).get(choice, template)
+        sections.append(f"{number}. {clause['heading']}\n{_render(template, values)}")
+    return "\n\n".join(sections)
+
+
+def _assemble_legacy(jurisdiction: str, domain: str, answers: dict) -> str:
+    """Fallback for combinations without a JSON clause bank (e.g. US NDA)."""
     normalized_domain = canonical_domain(domain)
     jur_label = "United Kingdom" if jurisdiction == "uk" else jurisdiction.title()
 

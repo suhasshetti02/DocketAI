@@ -1,0 +1,400 @@
+{
+  "total_contracts": 22,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "laziness_score": 0.0,
+  "clean_false_positive_rate": 0.0,
+  "conflict_precision": 1.0,
+  "conflict_recall": 1.0,
+  "conflict_f1": 1.0,
+  "jurisdiction_leakage_rate": 0.0,
+  "p50_latency_ms": 2251.58,
+  "p95_latency_ms": 3240.14,
+  "split": "test",
+  "per_contract": [
+    {
+      "id": "bench_02_in_nda_payment_trap",
+      "split": "test",
+      "category": "unfavorable_trap",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": true,
+      "high_flags": 1,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 3136.24,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_03_in_nda_indemnity_trap",
+      "split": "test",
+      "category": "unfavorable_trap",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": true,
+      "high_flags": 1,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 2483.22,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_04_in_nda_conf_perpetual_trap",
+      "split": "test",
+      "category": "unfavorable_trap",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": true,
+      "high_flags": 1,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 3240.14,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_06_in_nda_noncompete_trap",
+      "split": "test",
+      "category": "unfavorable_trap",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": true,
+      "high_flags": 1,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 2953.92,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_08_uk_rent_section21_trap",
+      "split": "test",
+      "category": "unfavorable_trap",
+      "jurisdiction": "uk",
+      "domain": "rental_tenancy",
+      "has_known_risk": true,
+      "high_flags": 1,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 3504.11,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_09_uk_rent_structural_repair_trap",
+      "split": "test",
+      "category": "unfavorable_trap",
+      "jurisdiction": "uk",
+      "domain": "rental_tenancy",
+      "has_known_risk": true,
+      "high_flags": 1,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [
+        "DOMAIN_MISMATCH"
+      ],
+      "leaked_ids": [],
+      "latency_ms": 2442.86,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_12_in_nda_clean_negated_liability",
+      "split": "test",
+      "category": "clean_negated",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 1509.79,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_13_in_nda_clean_word_traps",
+      "split": "test",
+      "category": "clean_negated",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 2498.6,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_15_uk_nda_clean_no_autorenew",
+      "split": "test",
+      "category": "clean_negated",
+      "jurisdiction": "uk",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 1955.86,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_16_in_rent_clean",
+      "split": "test",
+      "category": "clean_negated",
+      "jurisdiction": "india",
+      "domain": "rental_tenancy",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [
+        "DOMAIN_MISMATCH"
+      ],
+      "leaked_ids": [],
+      "latency_ms": 1894.43,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_17_uk_rent_clean",
+      "split": "test",
+      "category": "clean_negated",
+      "jurisdiction": "uk",
+      "domain": "rental_tenancy",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [
+        "DOMAIN_MISMATCH"
+      ],
+      "leaked_ids": [],
+      "latency_ms": 2652.1,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_18_in_nda_clean_data_protection",
+      "split": "test",
+      "category": "clean_negated",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 1506.91,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_20_conflict_payment_deadline",
+      "split": "test",
+      "category": "contradiction",
+      "jurisdiction": "uk",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [
+        "PAYMENT_DEADLINE_CONFLICT"
+      ],
+      "predicted_conflicts": [
+        "PAYMENT_DEADLINE_CONFLICT"
+      ],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 2553.0,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_21_conflict_notice_period",
+      "split": "test",
+      "category": "contradiction",
+      "jurisdiction": "uk",
+      "domain": "rental_tenancy",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [
+        "NOTICE_PERIOD_CONFLICT"
+      ],
+      "predicted_conflicts": [
+        "NOTICE_PERIOD_CONFLICT"
+      ],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 2512.15,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_23_conflict_term_autorenew",
+      "split": "test",
+      "category": "contradiction",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [
+        "TERM_OR_RENEWAL_CONFLICT"
+      ],
+      "predicted_conflicts": [
+        "TERM_OR_RENEWAL_CONFLICT"
+      ],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 2971.11,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_24_conflict_deposit_amount",
+      "split": "test",
+      "category": "contradiction",
+      "jurisdiction": "india",
+      "domain": "rental_tenancy",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [
+        "CONFIDENTIALITY_OR_DEPOSIT_CONFLICT"
+      ],
+      "predicted_conflicts": [
+        "CONFIDENTIALITY_OR_DEPOSIT_CONFLICT"
+      ],
+      "actual_warnings": [
+        "DOMAIN_MISMATCH"
+      ],
+      "leaked_ids": [],
+      "latency_ms": 1698.1,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_25_nonconflict_subordinated_indemnity",
+      "split": "test",
+      "category": "contradiction_lookalike",
+      "jurisdiction": "india",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 1464.09,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_26_nonconflict_return_vs_termination_notice",
+      "split": "test",
+      "category": "contradiction_lookalike",
+      "jurisdiction": "uk",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 1874.09,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_28_isolation_mumbai_lease_no_karnataka",
+      "split": "test",
+      "category": "jurisdiction_isolation",
+      "jurisdiction": "india",
+      "domain": "rental_tenancy",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [
+        "DOMAIN_MISMATCH",
+        "SUB_JURISDICTION_NOTICE"
+      ],
+      "leaked_ids": [],
+      "latency_ms": 1704.65,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_29_isolation_delhi_lease_no_karnataka",
+      "split": "test",
+      "category": "jurisdiction_isolation",
+      "jurisdiction": "india",
+      "domain": "rental_tenancy",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [
+        "SUB_JURISDICTION_NOTICE"
+      ],
+      "leaked_ids": [],
+      "latency_ms": 1604.8,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_30_isolation_uk_with_india_vendor",
+      "split": "test",
+      "category": "jurisdiction_isolation",
+      "jurisdiction": "uk",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [],
+      "leaked_ids": [],
+      "latency_ms": 1672.46,
+      "status": "PASS",
+      "issues": []
+    },
+    {
+      "id": "bench_32_mismatch_india_doc_run_as_uk",
+      "split": "test",
+      "category": "jurisdiction_isolation",
+      "jurisdiction": "uk",
+      "domain": "nda_service",
+      "has_known_risk": false,
+      "high_flags": 0,
+      "expected_conflicts": [],
+      "predicted_conflicts": [],
+      "actual_warnings": [
+        "JURISDICTION_MISMATCH"
+      ],
+      "leaked_ids": [],
+      "latency_ms": 2251.58,
+      "status": "PASS",
+      "issues": []
+    }
+  ]
+}

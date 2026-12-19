@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes_check import router as check_router
 from app.api.routes_draft import router as draft_router
+from app.api.routes_redline import router as redline_router
 
 from app.graph.build_dynamic_graph import InvalidStaticGraphError
 
@@ -26,6 +27,7 @@ app.add_middleware(
 
 app.include_router(check_router)
 app.include_router(draft_router)
+app.include_router(redline_router)
 
 
 @app.exception_handler(InvalidStaticGraphError)

@@ -6,11 +6,12 @@ Report_Source.zip
 Format for Internship report.docx
 internship_report/
 final_validation/
-docs/
 
-# Exclude all Markdown files except the root README.md
+# Exclude all Markdown files except root README, docs/, and eval results
 *.md
 !/README.md
+!/docs/*.md
+!/backend/eval/results/*.md
 
 # Environment secrets
 .env
