@@ -1,0 +1,261 @@
+
+% =========================================================================
+% CHAPTER 8: SECURITY, RELIABILITY AND ERROR HANDLING
+% =========================================================================
+\chapter{Security, Reliability and Error Handling}
+
+\section{Security Architecture: The Jurisdiction Isolation Guard}
+In legal AI systems, security is not limited to network penetration defense; it extends directly to \textbf{semantic data integrity}. The primary vulnerability in legal intelligence is \textit{jurisdictional contamination}---citing laws from an unauthorized or foreign country.
+
+Docket implements a strict programmatic defense via \texttt{app/graph/validation.py}. Whenever a dynamic edge is proposed or linked to a runtime graph, the validator intercepts the operation:
+\begin{lstlisting}[language=Python]
+class JurisdictionIsolationError(ValueError):
+    pass
+
+def validate_edge_jurisdiction(
+    graph: nx.MultiDiGraph, edge: GraphEdge, expected_jurisdiction: str
+) -> None:
+    if edge.type not in JURISDICTION_SENSITIVE_EDGES:
+        return
+
+    if edge.jurisdiction != expected_jurisdiction:
+        raise JurisdictionIsolationError(
+            f"Rejected {edge.type} edge: edge jurisdiction "
+            f"'{edge.jurisdiction}' does not match contract jurisdiction "
+            f"'{expected_jurisdiction}'."
+        )
+\end{lstlisting}
+This validation cannot be bypassed via request parameters or user configuration. If an edge violates isolation, execution halts immediately with a fatal exception, preventing contaminated data from reaching the scoring engine.
+
+\section{Reliability Strategy: Graceful Degradation and Deterministic Fallbacks}
+Many contemporary AI prototypes fail in production because they treat cloud LLM APIs as mandatory synchronous dependencies. When the cloud provider experiences an outage, network latency spikes, or quota exhaustion, the entire application crashes.
+
+Docket is engineered with \textbf{graceful degradation by design}:
+\begin{enumerate}
+    \item \textbf{LLM Decoupling:} Google Gemini is utilized strictly for plain-English explanation synthesis (\texttt{generate\_text}) and zero-shot deal classification. If \texttt{GEMINI\_API\_KEY} is unconfigured or if the remote call times out, Docket falls back to deterministic rule-based explanations and lexical deal classification without throwing an HTTP 500 error.
+    \item \textbf{Timeout Protection via Thread Pooling:} In \texttt{app/llm/gemini\_client.py}, all external API invocations are wrapped inside an isolated \texttt{ThreadPoolExecutor}:
+    \begin{lstlisting}[language=Python]
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(_call_model)
+        return future.result(timeout=15)
+    \end{lstlisting}
+    A hanging API request is terminated after exactly 15 seconds, allowing the pipeline to return the deterministic fallback report rather than leaving the client connection hanging indefinitely.
+    \item \textbf{Embedding Model Decoupling:} If PyTorch or HuggingFace Transformer models are missing in the local environment, \texttt{faiss\_index.py} catches the import exception and switches to lexical overlap scoring, ensuring 100\% local uptime.
+\end{enumerate}
+
+\begin{limitationbox}[Security Risk of Python Pickle Serialization]
+The static knowledge graphs are currently persisted using Python's native \texttt{pickle} format (\texttt{india.gpickle}). In untrusted environments, loading arbitrary pickle files poses an arbitrary code execution risk if an attacker tampers with the serialized binary. In our production roadmap, this will be replaced with an immutable JSON-graph format or an embedded SQLite property database.
+\end{limitationbox}
+
+\section{Operational Process Reliability: Resolving Windows Port Conflicts}
+During development on Windows operating systems, stale Node and Python processes frequently linger in the background, holding open TCP sockets on ports 8000, 5173, and 5174. When a developer restarts the stack, the new Vite server silently increments its listening port to 5175, while the browser continues querying 5174, resulting in mysterious blank screens and HTTP 404 errors.
+
+Docket permanently solves this operational reliability issue in \texttt{start-dev.ps1} by implementing automated TCP port reclamation:
+\begin{lstlisting}[language=PowerShell]
+function Stop-StalePort {
+    param([int]$Port)
+    $ids = @(Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty OwningProcess -Unique)
+    foreach ($id in $ids) {
+        if ($null -eq $id -or $id -eq 0) { continue }
+        Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+        Write-Host "Stopped stale process PID $id on port $Port"
+    }
+}
+\end{lstlisting}
+Before launching servers, \texttt{start-dev.ps1} sweeps ports 8000, 5173, 5174, and 4173, guaranteeing that services always bind to their deterministic addresses.
+
+\section{Identified Vulnerabilities and Production Hardening Roadmap}
+While robust for local evaluation and staging, a production deployment requires addressing the following security gaps:
+\begin{table}[htbp]
+\centering\small\sffamily
+\caption{Security Gap Assessment and Hardening Countermeasures}
+\label{tab:security_gaps}
+\rowcolors{2}{tablelight}{white}
+\begin{tabularx}{\textwidth}{p{3.0cm} p{4.2cm} X}
+\toprule
+\textbf{Vulnerability} & \textbf{Current Codebase State} & \textbf{Production Hardening Countermeasure} \\
+\midrule
+Authentication & Endpoints are unauthenticated (\texttt{routes\_check.py}). & Implement OAuth2 / OIDC with JWT bearer token validation. \\
+Rate Limiting & No request throttling on \texttt{/api/check}. & Integrate Redis-backed sliding-window rate limiting (e.g., 20 req/min). \\
+Pickle Deserialization & Static graphs loaded via \texttt{pickle.load()}. & Replace Python \texttt{pickle} with safe JSON-graph or SQLite representation. \\
+CORS Wildcard & CORS middleware permits local origins. & Restrict \texttt{allow\_origins} strictly to production domain names. \\
+Malicious Payloads & Parser trusts incoming PDF byte streams. & Sanitize files via ClamAV anti-malware and enforce 20MB file caps. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =========================================================================
+% CHAPTER 9: PERFORMANCE, SCALABILITY AND SYSTEM DESIGN
+% =========================================================================
+\chapter{Performance, Scalability and System Design}
+
+\section{Algorithmic Time and Space Complexity Analysis}
+Table~\ref{tab:complexity_analysis} provides an exact breakdown of algorithmic complexity across all primary execution stages in Docket.
+
+\begin{table}[htbp]
+\centering\small\sffamily
+\caption{Algorithmic Complexity Across Pipeline Stages}
+\label{tab:complexity_analysis}
+\rowcolors{2}{tablelight}{white}
+\begin{tabularx}{\textwidth}{p{3.2cm} p{2.2cm} p{2.4cm} X}
+\toprule
+\textbf{Pipeline Operation} & \textbf{Time Complexity} & \textbf{Space Complexity} & \textbf{Algorithmic Explanation} \\
+\midrule
+Ingestion Parsing & $O(B)$ & $O(B)$ & Linear traversal of input byte stream $B$ by \texttt{PyMuPDF}. \\
+Clause Segmentation & $O(L)$ & $O(L)$ & Single-pass regex evaluation across character length $L$. \\
+Clause Classification & $O(N \cdot K)$ & $O(N)$ & Evaluating $N$ clauses against $K$ keyword search rules. \\
+Static Graph Loading & $O(V + E)$ & $O(V + E)$ & Deserializing NetworkX graph of $V$ nodes and $E$ edges. \\
+Graph Traversal & $O(\text{deg}^+(v))$ & $O(k)$ & Direct dictionary lookup of outgoing edges from clause node $v$. \\
+FAISS Vector Search & $O(M \cdot D)$ & $O(M \cdot D)$ & Exhaustive inner-product calculation across $M$ vectors of dimension $D$. \\
+Checklist Auditing & $O(|R| + |P|)$ & $O(|R| + |P|)$ & Python hash-set difference: $R \setminus P$ between required and present types. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{tradeoffbox}[In-Memory FAISS Index vs. Distributed Vector Database]
+\textbf{The Dilemma:} Why use local filesystem \texttt{.index} files instead of a hosted vector database like Pinecone, Milvus, or Qdrant?
+
+\textbf{Trade-Off Analysis:}
+\begin{itemize}[leftmargin=*]
+    \item \textit{Hosted Vector DB:} Enables multi-tenant scaling, automated clustering, and replication. However, it introduces mandatory cloud credentials, network latency (30--80ms per query), vendor lock-in, and monthly hosting costs.
+    \item \textit{Local FAISS File:} Sub-millisecond latency (in-memory C++ speed), zero network round-trips, zero external costs, and operates completely offline.
+    \item \textit{Verdict:} For a statutory corpus of 1,000--5,000 legal sections, local FAISS is vastly superior in performance, cost, and developer ergonomics. Distributed vector databases become necessary only when storing millions of customer contracts.
+\end{itemize}
+\end{tradeoffbox}
+
+\section{Scalability Strategy: Scaling from 1,000 to 1,000,000 Users}
+\subsection{Tier 1: Current Architecture (1,000 Users / Low Concurrency)}
+The current implementation runs as a monolithic FastAPI service with synchronous in-memory NetworkX and FAISS instances.
+\begin{itemize}
+    \item \textbf{Capacity:} Handles 10--20 concurrent requests per single CPU core.
+    \item \textbf{Bottleneck:} PDF parsing and FAISS vector generation are CPU-bound operations that block the Python event loop if run directly inside async handlers.
+\end{itemize}
+
+\subsection{Tier 2: Asynchronous Distributed Workers (100,000 Users)}
+To scale to 100,000 registered users with sustained traffic:
+\begin{enumerate}
+    \item \textbf{Decouple Ingestion from API Gateway:} The \texttt{POST /api/check} endpoint accepts the file, writes it to an S3-compatible object store (e.g., AWS S3 or MinIO), enqueues a job in \textbf{Celery} via a \textbf{RabbitMQ} broker, and returns an immediate \texttt{202 Accepted} response with a \texttt{job\_id}.
+    \item \textbf{Stateless Celery Worker Pool:} A pool of auto-scaling worker containers pulls jobs from RabbitMQ, executes \texttt{run\_pipeline()}, and writes the resulting report JSON into a \textbf{PostgreSQL} database.
+    \item \textbf{Client Polling or WebSockets:} The frontend listens for completion notifications via Server-Sent Events (SSE) or WebSockets.
+\end{enumerate}
+
+\subsection{Tier 3: Enterprise Distributed Scale (1,000,000+ Users)}
+To support millions of global users across multinational enterprises:
+\begin{enumerate}
+    \item \textbf{Distributed Vector Search Clustering:} Replace local \texttt{faiss\_index.py} files with a horizontally partitioned \textbf{Qdrant} or \textbf{Milvus} cluster with dedicated replicas per jurisdiction.
+    \item \textbf{Dedicated Enterprise Graph Database:} Migrate static NetworkX graphs to a distributed \textbf{Neo4j AuraDB} or \textbf{Amazon Neptune} cluster, utilizing Cypher queries with sub-millisecond multi-hop relationship traversals.
+    \item \textbf{Multi-Tier Caching:} Implement Redis caching for pre-parsed document hashes. If two users upload identical NDA templates, Docket retrieves the cached analysis instantly ($O(1)$ response time).
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.2cm, auto,
+    tierbox/.style={rectangle, draw=docketnavy, fill=docketlight, rounded corners=2mm, text width=3.4cm, text centered, minimum height=1.1cm, font=\sffamily\scriptsize\bfseries},
+    dbbox/.style={cylinder, shape border rotate=90, draw=docketteal, fill=docketteal!10, aspect=0.25, text width=2.4cm, minimum height=1.2cm, font=\sffamily\tiny\bfseries},
+    line/.style={draw=docketnavy, -{Latex[length=2.5mm]}, thick}]
+
+    \node [tierbox] (lb) {Cloud Load Balancer\\(AWS ALB / NGINX)};
+    \node [tierbox, below left=1.0cm and 0.4cm of lb] (api1) {FastAPI Gateway 1};
+    \node [tierbox, below right=1.0cm and 0.4cm of lb] (api2) {FastAPI Gateway N};
+
+    \node [tierbox, draw=alertamber, fill=alertamber!10, below=1.2cm of $(api1)!0.5!(api2)$] (queue) {Task Queue Broker\\(RabbitMQ / Redis)};
+
+    \node [tierbox, below left=1.0cm and 0.4cm of queue] (worker1) {Celery Worker Pool\\(Document Ingestion)};
+    \node [tierbox, below right=1.0cm and 0.4cm of queue] (worker2) {Celery Worker Pool\\(GraphRAG \& Scoring)};
+
+    \node [dbbox, below=1.2cm of worker1] (neo4j) {Neo4j Cluster\\(Statutory Graphs)};
+    \node [dbbox, below=1.2cm of worker2] (qdrant) {Qdrant Cluster\\(FAISS Replacement)};
+
+    \path [line] (lb) -- (api1);
+    \path [line] (lb) -- (api2);
+    \path [line] (api1) |- (queue);
+    \path [line] (api2) |- (queue);
+    \path [line] (queue) -- (worker1);
+    \path [line] (queue) -- (worker2);
+    \path [line] (worker1) |- (neo4j);
+    \path [line] (worker2) |- (qdrant);
+\end{tikzpicture}
+\caption{Production Target Architecture for 1,000,000 Users.}
+\label{fig:production_scale}
+\end{figure}
+
+% =========================================================================
+% CHAPTER 10: DEPLOYMENT AND PRACTICAL EXECUTION
+% =========================================================================
+\chapter{Deployment and Practical Execution}
+
+\section{Software Prerequisites and System Environment}
+To run Docket from scratch, the host machine must meet the following baseline requirements:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Operating System:} Windows 10/11, macOS 13+, or Ubuntu Linux 22.04 LTS.
+    \item \textbf{Python Environment:} Python 3.10 to Python 3.12 (Python 3.12.7 recommended).
+    \item \textbf{Node.js Environment:} Node.js v18.0.0+ (LTS) and npm v9.0.0+.
+    \item \textbf{System Utilities:} Git, PowerShell (for Windows automated script execution).
+\end{itemize}
+
+\section{Step-by-Step Installation and Execution}
+\subsection{Step 1: Backend Setup}
+Open a terminal in the project root and navigate to the backend directory:
+\begin{lstlisting}[language=bash]
+cd backend
+python -m venv .venv
+
+# On Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+# On Linux / macOS:
+source .venv/bin/activate
+
+pip install --upgrade pip
+pip install -r requirements.txt
+\end{lstlisting}
+
+\subsection{Step 2: Environment Configuration}
+Configure optional environment variables in \texttt{backend/.env} or via shell exports:
+\begin{lstlisting}[language=bash]
+# Set PYTHONPATH to include the backend root:
+export PYTHONPATH="."          # Linux/macOS
+$env:PYTHONPATH="."            # Windows PowerShell
+
+# Optional Google Gemini Integration:
+export GEMINI_API_KEY="your_api_key_here"
+export GEMINI_MODEL="gemini-2.5-flash"
+export LLM_PROVIDER="gemini"
+\end{lstlisting}
+
+\subsection{Step 3: Launching the Backend Service}
+Start the FastAPI server via Uvicorn:
+\begin{lstlisting}[language=bash]
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+\end{lstlisting}
+Verify backend health by navigating to \texttt{http://127.0.0.1:8000/api/health}, which must return \texttt{\{"status": "ok"\}}.
+
+\subsection{Step 4: Frontend Setup and Execution}
+Open a separate terminal window:
+\begin{lstlisting}[language=bash]
+cd frontend
+npm install
+npm run dev -- --host 127.0.0.1 --port 5174
+\end{lstlisting}
+Access the interactive web application in your browser at \texttt{http://127.0.0.1:5174/}.
+
+\section{The Automated Development Harness: \texttt{start-dev.ps1}}
+To streamline startup on Windows, the repository provides \texttt{start-dev.ps1}, which automates port clearing, virtual environment verification, dependency installation, and health probing in a single command:
+\begin{lstlisting}[language=PowerShell]
+# From repository root:
+.\start-dev.ps1
+\end{lstlisting}
+
+\begin{importantbox}[Strict Port Binding in \texttt{start-dev.ps1}]
+On local Windows development environments, Vite's default behavior when port 5174 is occupied is to silently bind to port 5175 without failing. This creates a state desynchronization where users view a stale page on 5174 while the live code runs on 5175. \texttt{start-dev.ps1} explicitly passes \texttt{--strictPort} to ensure Vite fails fast rather than binding to an unexpected socket.
+\end{importantbox}
+
+\section{Common Troubleshooting Scenarios}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Issue: Browser shows blank white screen or HTTP 404.}
+    \textit{Root Cause:} A stale Vite process was running on 5174, forcing Vite to bind to 5175, while the browser tab remained cached on 5174.
+    \textit{Fix:} Run \texttt{Stop-StalePort 5174} or execute \texttt{start-dev.ps1}, then close and reopen the browser tab.
+    \item \textbf{Issue: \texttt{UNSUPPORTED\_COMBINATION} error returned by API.}
+    \textit{Root Cause:} Attempting to audit a United States Rental Agreement. U.S. residential tenancy law is strictly state-by-state and is excluded from the locked scope in \texttt{app/config.py}.
+    \textit{Fix:} Select \textit{"India"} or \textit{"United Kingdom"} for rental agreements, or select \textit{"NDA / Service Agreement"} for U.S. contracts.
+\end{itemize}

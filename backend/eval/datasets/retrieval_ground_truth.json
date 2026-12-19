@@ -1,0 +1,226 @@
+[
+  {
+    "id": "q_in_01",
+    "jurisdiction": "india",
+    "clause_type": "Confidentiality",
+    "sub_jurisdiction": null,
+    "query": "The Receiving Party shall keep all confidential information and trade secrets undisclosed and must not share proprietary data in breach of lawful contract.",
+    "relevant_node_ids": ["india:ITA:72", "india:ITA:72A"]
+  },
+  {
+    "id": "q_in_02",
+    "jurisdiction": "india",
+    "clause_type": "Non-Solicitation",
+    "sub_jurisdiction": null,
+    "query": "For two years post-termination the consultant is barred from carrying on any lawful profession, trade, or competing business restraint of trade.",
+    "relevant_node_ids": ["india:ICA:27"]
+  },
+  {
+    "id": "q_in_03",
+    "jurisdiction": "india",
+    "clause_type": "Governing Law",
+    "sub_jurisdiction": null,
+    "query": "The party waives all rights to enforce contractual obligations in any ordinary legal proceedings or court tribunal.",
+    "relevant_node_ids": ["india:ICA:28"]
+  },
+  {
+    "id": "q_in_04",
+    "jurisdiction": "india",
+    "clause_type": "Limitation of Liability",
+    "sub_jurisdiction": null,
+    "query": "Compensation for loss or damage caused by breach of contract arising naturally in the usual course of things.",
+    "relevant_node_ids": ["india:ICA:73", "india:ICA:74"]
+  },
+  {
+    "id": "q_in_05",
+    "jurisdiction": "india",
+    "clause_type": "Limitation of Liability",
+    "sub_jurisdiction": null,
+    "query": "Where a contract stipulates a sum to be paid as penalty for breach, reasonable compensation not exceeding the named amount may be awarded.",
+    "relevant_node_ids": ["india:ICA:74"]
+  },
+  {
+    "id": "q_in_06",
+    "jurisdiction": "india",
+    "clause_type": "Indemnification",
+    "sub_jurisdiction": null,
+    "query": "One party promises to save the other from loss caused by the conduct of the promisor or any third person under a contract of indemnity.",
+    "relevant_node_ids": ["india:ICA:124", "india:ICA:125"]
+  },
+  {
+    "id": "q_in_07",
+    "jurisdiction": "india",
+    "clause_type": "Data Protection",
+    "sub_jurisdiction": null,
+    "query": "A Data Fiduciary may process personal data only for a lawful purpose after providing clear notice and obtaining verifiable consent from the Data Principal.",
+    "relevant_node_ids": ["india:DPDP:4", "india:DPDP:5", "india:DPDP:6", "india:DPDP:8"]
+  },
+  {
+    "id": "q_in_08",
+    "jurisdiction": "india",
+    "clause_type": "Data Protection",
+    "sub_jurisdiction": null,
+    "query": "Notice accompanying every request for consent to process personal data specifying purpose and rights of the Data Principal.",
+    "relevant_node_ids": ["india:DPDP:5", "india:DPDP:6"]
+  },
+  {
+    "id": "q_in_09",
+    "jurisdiction": "india",
+    "clause_type": "Data Protection",
+    "sub_jurisdiction": null,
+    "query": "Compensation for failure to protect sensitive personal data by implementing reasonable security safeguards causing wrongful loss.",
+    "relevant_node_ids": ["india:ITA:43A"]
+  },
+  {
+    "id": "q_in_10",
+    "jurisdiction": "india",
+    "clause_type": "Dispute Resolution",
+    "sub_jurisdiction": null,
+    "query": "All disputes arising from this agreement shall be referred to arbitration pursuant to a written arbitration agreement.",
+    "relevant_node_ids": ["india:ACA:7", "india:ACA:8"]
+  },
+  {
+    "id": "q_in_11",
+    "jurisdiction": "india",
+    "clause_type": "Term & Termination",
+    "sub_jurisdiction": null,
+    "query": "Effect of refusal of a party to perform a promise wholly entitles the promisee to put an end to the contract.",
+    "relevant_node_ids": ["india:ICA:39", "india:ICA:75"]
+  },
+  {
+    "id": "q_in_12",
+    "jurisdiction": "india",
+    "clause_type": "Term & Termination",
+    "sub_jurisdiction": null,
+    "query": "Duration of certain leases of immovable property terminable on written notice in absence of written contract.",
+    "relevant_node_ids": ["india:TPA:106", "india:TPA:105"]
+  },
+  {
+    "id": "q_in_13",
+    "jurisdiction": "india",
+    "clause_type": "Repairing Obligations",
+    "sub_jurisdiction": "karnataka",
+    "query": "Rights and liabilities of lessor and lessee regarding repairs, keeping premises in good condition, and lease obligations.",
+    "relevant_node_ids": ["india:TPA:108"]
+  },
+  {
+    "id": "q_in_14",
+    "jurisdiction": "india",
+    "clause_type": "Scope of Services",
+    "sub_jurisdiction": null,
+    "query": "Novation, rescission, and alteration of a contract requiring mutual substitution of original agreement terms.",
+    "relevant_node_ids": ["india:ICA:62"]
+  },
+  {
+    "id": "q_uk_01",
+    "jurisdiction": "uk",
+    "clause_type": "Limitation of Liability",
+    "sub_jurisdiction": null,
+    "query": "A party attempts to exclude or restrict negligence liability resulting in death or personal injury.",
+    "relevant_node_ids": ["uk:UCTA:2", "uk:CRA:65"]
+  },
+  {
+    "id": "q_uk_02",
+    "jurisdiction": "uk",
+    "clause_type": "Limitation of Liability",
+    "sub_jurisdiction": null,
+    "query": "Reasonableness test applied to exemption clauses limiting liability arising in standard written business contracts.",
+    "relevant_node_ids": ["uk:UCTA:11", "uk:UCTA:3"]
+  },
+  {
+    "id": "q_uk_03",
+    "jurisdiction": "uk",
+    "clause_type": "Limitation of Liability",
+    "sub_jurisdiction": null,
+    "query": "Consumer contract terms and notices must be fair and must not cause a significant imbalance in the parties rights and obligations.",
+    "relevant_node_ids": ["uk:CRA:62", "uk:CRA:64"]
+  },
+  {
+    "id": "q_uk_04",
+    "jurisdiction": "uk",
+    "clause_type": "Scope of Services",
+    "sub_jurisdiction": null,
+    "query": "Implied term in a contract for supply of a service that the supplier will carry out the service with reasonable care and skill.",
+    "relevant_node_ids": ["uk:SGSA:13", "uk:CRA:49"]
+  },
+  {
+    "id": "q_uk_05",
+    "jurisdiction": "uk",
+    "clause_type": "Payment Terms",
+    "sub_jurisdiction": null,
+    "query": "Statutory interest on late payment of commercial debts running on overdue invoices.",
+    "relevant_node_ids": ["uk:LPCDIA:1", "uk:LPCDIA:4"]
+  },
+  {
+    "id": "q_uk_06",
+    "jurisdiction": "uk",
+    "clause_type": "Repairing Obligations",
+    "sub_jurisdiction": null,
+    "query": "Landlord repairing obligations in short leases to keep structure, exterior, and installations for water, gas and electricity in repair.",
+    "relevant_node_ids": ["uk:LTA:11"]
+  },
+  {
+    "id": "q_uk_07",
+    "jurisdiction": "uk",
+    "clause_type": "Repairing Obligations",
+    "sub_jurisdiction": null,
+    "query": "Implied covenant that a rented dwelling in England is fit for human habitation at the start and throughout the tenancy.",
+    "relevant_node_ids": ["uk:LTA:9A", "uk:HFHHA:1"]
+  },
+  {
+    "id": "q_uk_08",
+    "jurisdiction": "uk",
+    "clause_type": "Security Deposit",
+    "sub_jurisdiction": null,
+    "query": "Any tenancy deposit paid in connection with an assured shorthold tenancy must be dealt with under an authorised tenancy deposit scheme.",
+    "relevant_node_ids": ["uk:HA2004:212", "uk:HA2004:213"]
+  },
+  {
+    "id": "q_uk_09",
+    "jurisdiction": "uk",
+    "clause_type": "Deposit Protection Scheme Reference",
+    "sub_jurisdiction": null,
+    "query": "Sanctions and court proceedings when a landlord fails to comply with statutory tenancy deposit protection requirements.",
+    "relevant_node_ids": ["uk:HA2004:214", "uk:HA2004:215"]
+  },
+  {
+    "id": "q_uk_10",
+    "jurisdiction": "uk",
+    "clause_type": "Term & Termination",
+    "sub_jurisdiction": null,
+    "query": "Landlord recovery of possession on expiry or termination of an assured shorthold tenancy under Section 21 notice.",
+    "relevant_node_ids": ["uk:HA1988:21", "uk:HA1988:5"]
+  },
+  {
+    "id": "q_uk_11",
+    "jurisdiction": "uk",
+    "clause_type": "Term & Termination",
+    "sub_jurisdiction": null,
+    "query": "Unlawful eviction and harassment of a residential occupier without following court order proceedings.",
+    "relevant_node_ids": ["uk:PEA:1"]
+  },
+  {
+    "id": "q_uk_12",
+    "jurisdiction": "uk",
+    "clause_type": "Security Deposit",
+    "sub_jurisdiction": null,
+    "query": "Prohibited payments and permitted tenancy payments applying to landlords under the Tenant Fees Act.",
+    "relevant_node_ids": ["uk:TFA:1", "uk:TFA:3"]
+  },
+  {
+    "id": "q_uk_13",
+    "jurisdiction": "uk",
+    "clause_type": "Indemnification",
+    "sub_jurisdiction": null,
+    "query": "Avoidance of a contract term attempting to exclude or restrict liability for misrepresentation prior to contracting.",
+    "relevant_node_ids": ["uk:MA:3", "uk:MA:2"]
+  },
+  {
+    "id": "q_uk_14",
+    "jurisdiction": "uk",
+    "clause_type": "Governing Law",
+    "sub_jurisdiction": null,
+    "query": "Choice of law clauses seeking to apply foreign law to evade statutory unfair contract term protections.",
+    "relevant_node_ids": ["uk:UCTA:27"]
+  }
+]

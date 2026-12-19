@@ -1,0 +1,1316 @@
+{
+  "total_queries": 28,
+  "modes": [
+    {
+      "mode": "bm25_only",
+      "status": "completed",
+      "queries": 28,
+      "recall_at_1": 0.8929,
+      "recall_at_3": 0.9643,
+      "recall_at_5": 0.9643,
+      "mrr": 0.9286,
+      "jurisdiction_leakage_rate": 0.0,
+      "mean_latency_ms": 185.86,
+      "per_query": [
+        {
+          "id": "q_in_01",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ITA:72",
+            "india:ITA:72A"
+          ],
+          "top_5": [
+            "india:ITA:72A"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_02",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:27"
+          ],
+          "top_5": [
+            "india:ICA:27",
+            "india:ICA:188",
+            "india:ICA:201",
+            "india:ICA:60"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_03",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:28"
+          ],
+          "top_5": [
+            "india:ICA:28",
+            "india:ACA:61",
+            "india:SRA:32",
+            "india:ACA:17",
+            "india:ACA:32"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_04",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:73",
+            "india:ICA:74"
+          ],
+          "top_5": [
+            "india:ICA:73",
+            "india:SRA:8",
+            "india:ICA:212",
+            "india:SRA:38",
+            "india:ICA:74"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_05",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:74"
+          ],
+          "top_5": [
+            "india:ICA:74",
+            "india:SRA:23",
+            "india:SRA:21",
+            "india:ITA:77",
+            "india:ICA:73"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_06",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:124",
+            "india:ICA:125"
+          ],
+          "top_5": [
+            "india:ICA:124",
+            "india:ICA:54",
+            "india:ICA:125",
+            "india:ICA:55",
+            "india:ICA:56"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_07",
+          "jurisdiction": "india",
+          "expected": [
+            "india:DPDP:4",
+            "india:DPDP:5",
+            "india:DPDP:6",
+            "india:DPDP:8"
+          ],
+          "top_5": [
+            "india:DPDP:9",
+            "india:DPDP:5",
+            "india:DPDP:4",
+            "india:DPDP:6",
+            "india:DPDP:11"
+          ],
+          "first_hit_rank": 2
+        },
+        {
+          "id": "q_in_08",
+          "jurisdiction": "india",
+          "expected": [
+            "india:DPDP:5",
+            "india:DPDP:6"
+          ],
+          "top_5": [
+            "india:DPDP:5",
+            "india:DPDP:6",
+            "india:DPDP:4",
+            "india:DPDP:12",
+            "india:DPDP:11"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_09",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ITA:43A"
+          ],
+          "top_5": [
+            "india:ITA:43A",
+            "india:DPDP:8",
+            "india:DPDP:THE SCHEDULE",
+            "india:ITA:72A",
+            "india:ITA:87"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_10",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ACA:7",
+            "india:ACA:8"
+          ],
+          "top_5": [
+            "india:ACA:7",
+            "india:ACA:43",
+            "india:ACA:87",
+            "india:ACA:41",
+            "india:ACA:8"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_11",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:39",
+            "india:ICA:75"
+          ],
+          "top_5": [
+            "india:ICA:39",
+            "india:ICA:67",
+            "india:ICA:55",
+            "india:ICA:38",
+            "india:ICA:51"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_12",
+          "jurisdiction": "india",
+          "expected": [
+            "india:TPA:105",
+            "india:TPA:106"
+          ],
+          "top_5": [
+            "india:TPA:106",
+            "india:TPA:110",
+            "india:TPA:37",
+            "india:TPA:107",
+            "india:ICA:200"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_13",
+          "jurisdiction": "india",
+          "expected": [
+            "india:TPA:108"
+          ],
+          "top_5": [
+            "india:TPA:108",
+            "india:TPA:109",
+            "india:TPA:111",
+            "india:KRA:47",
+            "india:TPA:114A"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_14",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:62"
+          ],
+          "top_5": [
+            "india:ICA:62",
+            "india:SRA:40",
+            "india:SRA:26",
+            "india:SRA:19"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_01",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:65",
+            "uk:UCTA:2"
+          ],
+          "top_5": [
+            "uk:UCTA:2",
+            "uk:CRA:65",
+            "uk:UCTA:13",
+            "uk:UCTA:16",
+            "uk:UCTA:15"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_02",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:UCTA:11",
+            "uk:UCTA:3"
+          ],
+          "top_5": [
+            "uk:UCTA:3",
+            "uk:UCTA:16",
+            "uk:CRA:SCHEDULE 4",
+            "uk:UCTA:6",
+            "uk:UCTA:7"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_03",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:62",
+            "uk:CRA:64"
+          ],
+          "top_5": [
+            "uk:CRA:62",
+            "uk:UCTA:20",
+            "uk:CRA:61",
+            "uk:CRA:SCHEDULE 4",
+            "uk:CRA:43"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_04",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:49",
+            "uk:SGSA:13"
+          ],
+          "top_5": [
+            "uk:SGSA:13",
+            "uk:SGSA:14",
+            "uk:CRA:49",
+            "uk:CRA:65",
+            "uk:SGSA:15"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_05",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:LPCDIA:1",
+            "uk:LPCDIA:4"
+          ],
+          "top_5": [
+            "uk:LPCDIA:6",
+            "uk:LPCDIA:8",
+            "uk:LPCDIA:9",
+            "uk:LPCDIA:3",
+            "uk:LPCDIA:5A"
+          ],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_06",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:LTA:11"
+          ],
+          "top_5": [
+            "uk:LTA:11",
+            "uk:HA1988:116",
+            "uk:LTA:16",
+            "uk:DMCC:138",
+            "uk:DMCC:SCHEDULE 24"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_07",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HFHHA:1",
+            "uk:LTA:9A"
+          ],
+          "top_5": [
+            "uk:LTA:9A",
+            "uk:HFHHA:1",
+            "uk:LTA:9C",
+            "uk:LTA:8",
+            "uk:LTA:39"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_08",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA2004:212",
+            "uk:HA2004:213"
+          ],
+          "top_5": [
+            "uk:HA2004:213",
+            "uk:HA2004:215",
+            "uk:HA2004:214",
+            "uk:RRA:26",
+            "uk:HA2004:212"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_09",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA2004:214",
+            "uk:HA2004:215"
+          ],
+          "top_5": [
+            "uk:HA2004:215",
+            "uk:HA2004:215B",
+            "uk:RRA:26",
+            "uk:HA2004:214",
+            "uk:TFA:SCHEDULE 2"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_10",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA1988:21",
+            "uk:HA1988:5"
+          ],
+          "top_5": [
+            "uk:HA1988:21",
+            "uk:TFA:17",
+            "uk:HA2004:75",
+            "uk:HA2004:98",
+            "uk:HA2004:215"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_11",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:PEA:1"
+          ],
+          "top_5": [
+            "uk:HA1988:29",
+            "uk:PEA:1",
+            "uk:HA1988:27",
+            "uk:HA2004:210",
+            "uk:RRA:58"
+          ],
+          "first_hit_rank": 2
+        },
+        {
+          "id": "q_uk_12",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:TFA:1",
+            "uk:TFA:3"
+          ],
+          "top_5": [
+            "uk:TFA:3",
+            "uk:RRA:9",
+            "uk:TFA:6",
+            "uk:TFA:SCHEDULE 1",
+            "uk:TFA:5A"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_13",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:MA:2",
+            "uk:MA:3"
+          ],
+          "top_5": [
+            "uk:MA:3",
+            "uk:UCTA:11",
+            "uk:UCTA:16",
+            "uk:UCTA:2",
+            "uk:CRA:31"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_14",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:UCTA:27"
+          ],
+          "top_5": [
+            "uk:UCTA:27",
+            "uk:LPCDIA:12",
+            "uk:CRA:SCHEDULE 4",
+            "uk:CRA:32",
+            "uk:CRA:SCHEDULE 2"
+          ],
+          "first_hit_rank": 1
+        }
+      ]
+    },
+    {
+      "mode": "graph_only",
+      "status": "completed",
+      "queries": 28,
+      "recall_at_1": 0.4643,
+      "recall_at_3": 0.6071,
+      "recall_at_5": 0.6071,
+      "mrr": 0.5179,
+      "jurisdiction_leakage_rate": 0.0,
+      "mean_latency_ms": 7.86,
+      "per_query": [
+        {
+          "id": "q_in_01",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ITA:72",
+            "india:ITA:72A"
+          ],
+          "top_5": [
+            "india:ITA:72A",
+            "india:ICA:27",
+            "india:ITA:72"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_02",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:27"
+          ],
+          "top_5": [],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_in_03",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:28"
+          ],
+          "top_5": [
+            "india:ICA:28",
+            "india:ACA:47",
+            "india:ACA:56"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_04",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:73",
+            "india:ICA:74"
+          ],
+          "top_5": [
+            "india:ICA:73",
+            "india:ICA:74"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_05",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:74"
+          ],
+          "top_5": [
+            "india:ICA:74",
+            "india:ICA:73"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_06",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:124",
+            "india:ICA:125"
+          ],
+          "top_5": [
+            "india:ICA:124",
+            "india:ICA:125"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_07",
+          "jurisdiction": "india",
+          "expected": [
+            "india:DPDP:4",
+            "india:DPDP:5",
+            "india:DPDP:6",
+            "india:DPDP:8"
+          ],
+          "top_5": [
+            "india:DPDP:9",
+            "india:DPDP:4",
+            "india:DPDP:5",
+            "india:DPDP:6",
+            "india:DPDP:THE SCHEDULE"
+          ],
+          "first_hit_rank": 2
+        },
+        {
+          "id": "q_in_08",
+          "jurisdiction": "india",
+          "expected": [
+            "india:DPDP:5",
+            "india:DPDP:6"
+          ],
+          "top_5": [
+            "india:DPDP:5",
+            "india:DPDP:6",
+            "india:DPDP:12",
+            "india:DPDP:11",
+            "india:DPDP:4"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_09",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ITA:43A"
+          ],
+          "top_5": [
+            "india:ITA:43A",
+            "india:DPDP:8",
+            "india:ITA:87",
+            "india:DPDP:THE SCHEDULE",
+            "india:DPDP:33"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_10",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ACA:7",
+            "india:ACA:8"
+          ],
+          "top_5": [
+            "india:ACA:61",
+            "india:ACA:43",
+            "india:ACA:8",
+            "india:ACA:87",
+            "india:ACA:7"
+          ],
+          "first_hit_rank": 3
+        },
+        {
+          "id": "q_in_11",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:39",
+            "india:ICA:75"
+          ],
+          "top_5": [
+            "india:ICA:39"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_12",
+          "jurisdiction": "india",
+          "expected": [
+            "india:TPA:105",
+            "india:TPA:106"
+          ],
+          "top_5": [
+            "india:ICA:39"
+          ],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_in_13",
+          "jurisdiction": "india",
+          "expected": [
+            "india:TPA:108"
+          ],
+          "top_5": [],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_in_14",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:62"
+          ],
+          "top_5": [],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_01",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:65",
+            "uk:UCTA:2"
+          ],
+          "top_5": [
+            "uk:CRA:SCHEDULE 3",
+            "uk:CRA:SCHEDULE 4",
+            "uk:MA:3",
+            "uk:UCTA:32",
+            "uk:DMCC:SCHEDULE 15"
+          ],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_02",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:UCTA:11",
+            "uk:UCTA:3"
+          ],
+          "top_5": [
+            "uk:CRA:SCHEDULE 4",
+            "uk:CRA:SCHEDULE 3",
+            "uk:UCTA:32",
+            "uk:LPCDIA:5A",
+            "uk:MA:3"
+          ],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_03",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:62",
+            "uk:CRA:64"
+          ],
+          "top_5": [
+            "uk:CRA:SCHEDULE 4",
+            "uk:CRA:SCHEDULE 3",
+            "uk:DMCC:SCHEDULE 15",
+            "uk:UCTA:32",
+            "uk:DMCC:SCHEDULE 16"
+          ],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_04",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:49",
+            "uk:SGSA:13"
+          ],
+          "top_5": [],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_05",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:LPCDIA:1",
+            "uk:LPCDIA:4"
+          ],
+          "top_5": [
+            "uk:LPCDIA:6",
+            "uk:LPCDIA:9",
+            "uk:LPCDIA:8",
+            "uk:LPCDIA:3",
+            "uk:LPCDIA:5A"
+          ],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_06",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:LTA:11"
+          ],
+          "top_5": [
+            "uk:LTA:11",
+            "uk:HA1988:116",
+            "uk:HFHHA:1",
+            "uk:LTA:9A",
+            "uk:LTA:16"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_07",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HFHHA:1",
+            "uk:LTA:9A"
+          ],
+          "top_5": [
+            "uk:HFHHA:1",
+            "uk:LTA:9A",
+            "uk:LTA:39",
+            "uk:LTA:8",
+            "uk:LTA:9C"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_08",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA2004:212",
+            "uk:HA2004:213"
+          ],
+          "top_5": [
+            "uk:HA2004:213",
+            "uk:HA2004:214",
+            "uk:HA2004:215",
+            "uk:RRA:26",
+            "uk:HA2004:212"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_09",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA2004:214",
+            "uk:HA2004:215"
+          ],
+          "top_5": [
+            "uk:HA2004:SCHEDULE 10",
+            "uk:RRA:SCHEDULE 2",
+            "uk:HA2004:215",
+            "uk:RRA:SCHEDULE 6",
+            "uk:HA2004:215B"
+          ],
+          "first_hit_rank": 3
+        },
+        {
+          "id": "q_uk_10",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA1988:21",
+            "uk:HA1988:5"
+          ],
+          "top_5": [
+            "uk:HA1988:5",
+            "uk:CRA:SCHEDULE 4",
+            "uk:DMCC:SCHEDULE 18"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_11",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:PEA:1"
+          ],
+          "top_5": [
+            "uk:HA1988:5",
+            "uk:DMCC:SCHEDULE 15",
+            "uk:DMCC:SCHEDULE 18",
+            "uk:DMCC:SCHEDULE 16"
+          ],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_12",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:TFA:1",
+            "uk:TFA:3"
+          ],
+          "top_5": [
+            "uk:TFA:6",
+            "uk:RRA:9",
+            "uk:TFA:3",
+            "uk:TFA:SCHEDULE 1",
+            "uk:TFA:30"
+          ],
+          "first_hit_rank": 3
+        },
+        {
+          "id": "q_uk_13",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:MA:2",
+            "uk:MA:3"
+          ],
+          "top_5": [],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_14",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:UCTA:27"
+          ],
+          "top_5": [
+            "uk:UCTA:27",
+            "uk:CRA:SCHEDULE 4",
+            "uk:LPCDIA:12",
+            "uk:CRA:SCHEDULE 2",
+            "uk:HA2004:215"
+          ],
+          "first_hit_rank": 1
+        }
+      ]
+    },
+    {
+      "mode": "vector_only",
+      "status": "skipped_offline_no_embeddings",
+      "queries": 28,
+      "recall_at_1": null,
+      "recall_at_3": null,
+      "recall_at_5": null,
+      "mrr": null,
+      "jurisdiction_leakage_rate": null,
+      "mean_latency_ms": null
+    },
+    {
+      "mode": "hybrid_rrf",
+      "status": "completed",
+      "queries": 28,
+      "recall_at_1": 0.75,
+      "recall_at_3": 0.9643,
+      "recall_at_5": 0.9643,
+      "mrr": 0.8452,
+      "jurisdiction_leakage_rate": 0.0,
+      "mean_latency_ms": 159.05,
+      "per_query": [
+        {
+          "id": "q_in_01",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ITA:72",
+            "india:ITA:72A"
+          ],
+          "top_5": [
+            "india:ITA:72A",
+            "india:ICA:27",
+            "india:ITA:69B",
+            "india:ITA:72"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_02",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:27"
+          ],
+          "top_5": [
+            "india:ICA:27",
+            "india:ICA:188",
+            "india:ICA:201",
+            "india:ICA:60",
+            "india:ICA:211"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_03",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:28"
+          ],
+          "top_5": [
+            "india:ICA:28",
+            "india:ACA:61",
+            "india:SRA:32",
+            "india:ACA:17",
+            "india:ACA:32"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_04",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:73",
+            "india:ICA:74"
+          ],
+          "top_5": [
+            "india:ICA:73",
+            "india:ICA:74",
+            "india:SRA:8",
+            "india:ICA:212",
+            "india:SRA:38"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_05",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:74"
+          ],
+          "top_5": [
+            "india:ICA:74",
+            "india:ICA:73",
+            "india:SRA:23",
+            "india:SRA:21",
+            "india:ITA:77"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_06",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:124",
+            "india:ICA:125"
+          ],
+          "top_5": [
+            "india:ICA:124",
+            "india:ICA:125",
+            "india:ICA:54",
+            "india:ICA:55",
+            "india:ICA:56"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_07",
+          "jurisdiction": "india",
+          "expected": [
+            "india:DPDP:4",
+            "india:DPDP:5",
+            "india:DPDP:6",
+            "india:DPDP:8"
+          ],
+          "top_5": [
+            "india:DPDP:9",
+            "india:DPDP:5",
+            "india:DPDP:4",
+            "india:DPDP:6",
+            "india:DPDP:11"
+          ],
+          "first_hit_rank": 2
+        },
+        {
+          "id": "q_in_08",
+          "jurisdiction": "india",
+          "expected": [
+            "india:DPDP:5",
+            "india:DPDP:6"
+          ],
+          "top_5": [
+            "india:DPDP:5",
+            "india:DPDP:6",
+            "india:DPDP:4",
+            "india:DPDP:12",
+            "india:DPDP:11"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_09",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ITA:43A"
+          ],
+          "top_5": [
+            "india:ITA:43A",
+            "india:DPDP:8",
+            "india:DPDP:THE SCHEDULE",
+            "india:ITA:87",
+            "india:DPDP:7"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_10",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ACA:7",
+            "india:ACA:8"
+          ],
+          "top_5": [
+            "india:ACA:43",
+            "india:ACA:7",
+            "india:ACA:87",
+            "india:ACA:8",
+            "india:ACA:41"
+          ],
+          "first_hit_rank": 2
+        },
+        {
+          "id": "q_in_11",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:39",
+            "india:ICA:75"
+          ],
+          "top_5": [
+            "india:ICA:39",
+            "india:ICA:67",
+            "india:ICA:55",
+            "india:ICA:38",
+            "india:ICA:51"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_12",
+          "jurisdiction": "india",
+          "expected": [
+            "india:TPA:105",
+            "india:TPA:106"
+          ],
+          "top_5": [
+            "india:TPA:106",
+            "india:TPA:110",
+            "india:TPA:37",
+            "india:TPA:107",
+            "india:ICA:200"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_13",
+          "jurisdiction": "india",
+          "expected": [
+            "india:TPA:108"
+          ],
+          "top_5": [
+            "india:TPA:108",
+            "india:TPA:109",
+            "india:TPA:111",
+            "india:KRA:47",
+            "india:TPA:114A"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_in_14",
+          "jurisdiction": "india",
+          "expected": [
+            "india:ICA:62"
+          ],
+          "top_5": [
+            "india:ICA:62",
+            "india:SRA:40",
+            "india:SRA:26",
+            "india:SRA:19"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_01",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:65",
+            "uk:UCTA:2"
+          ],
+          "top_5": [
+            "uk:CRA:SCHEDULE 3",
+            "uk:MA:3",
+            "uk:UCTA:2",
+            "uk:CRA:65",
+            "uk:UCTA:13"
+          ],
+          "first_hit_rank": 3
+        },
+        {
+          "id": "q_uk_02",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:UCTA:11",
+            "uk:UCTA:3"
+          ],
+          "top_5": [
+            "uk:CRA:SCHEDULE 4",
+            "uk:MA:3",
+            "uk:UCTA:3",
+            "uk:UCTA:16",
+            "uk:UCTA:6"
+          ],
+          "first_hit_rank": 3
+        },
+        {
+          "id": "q_uk_03",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:62",
+            "uk:CRA:64"
+          ],
+          "top_5": [
+            "uk:CRA:SCHEDULE 4",
+            "uk:CRA:62",
+            "uk:UCTA:20",
+            "uk:CRA:61",
+            "uk:CRA:43"
+          ],
+          "first_hit_rank": 2
+        },
+        {
+          "id": "q_uk_04",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:CRA:49",
+            "uk:SGSA:13"
+          ],
+          "top_5": [
+            "uk:SGSA:13",
+            "uk:SGSA:14",
+            "uk:CRA:49",
+            "uk:CRA:65",
+            "uk:SGSA:15"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_05",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:LPCDIA:1",
+            "uk:LPCDIA:4"
+          ],
+          "top_5": [
+            "uk:LPCDIA:6",
+            "uk:LPCDIA:8",
+            "uk:LPCDIA:9",
+            "uk:LPCDIA:3",
+            "uk:LPCDIA:5A"
+          ],
+          "first_hit_rank": null
+        },
+        {
+          "id": "q_uk_06",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:LTA:11"
+          ],
+          "top_5": [
+            "uk:LTA:11",
+            "uk:HA1988:116",
+            "uk:LTA:16",
+            "uk:LTA:9A",
+            "uk:LTA:17"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_07",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HFHHA:1",
+            "uk:LTA:9A"
+          ],
+          "top_5": [
+            "uk:LTA:9A",
+            "uk:HFHHA:1",
+            "uk:LTA:9C",
+            "uk:LTA:8",
+            "uk:LTA:39"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_08",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA2004:212",
+            "uk:HA2004:213"
+          ],
+          "top_5": [
+            "uk:HA2004:213",
+            "uk:HA2004:215",
+            "uk:HA2004:214",
+            "uk:RRA:26",
+            "uk:HA2004:212"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_09",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA2004:214",
+            "uk:HA2004:215"
+          ],
+          "top_5": [
+            "uk:HA2004:215",
+            "uk:HA2004:215B",
+            "uk:RRA:26",
+            "uk:HA2004:214",
+            "uk:TFA:SCHEDULE 2"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_10",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:HA1988:21",
+            "uk:HA1988:5"
+          ],
+          "top_5": [
+            "uk:HA1988:21",
+            "uk:TFA:17",
+            "uk:HA2004:75",
+            "uk:HA2004:98",
+            "uk:HA2004:215"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_11",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:PEA:1"
+          ],
+          "top_5": [
+            "uk:HA1988:29",
+            "uk:PEA:1",
+            "uk:HA1988:27",
+            "uk:HA2004:210",
+            "uk:RRA:58"
+          ],
+          "first_hit_rank": 2
+        },
+        {
+          "id": "q_uk_12",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:TFA:1",
+            "uk:TFA:3"
+          ],
+          "top_5": [
+            "uk:TFA:3",
+            "uk:RRA:9",
+            "uk:TFA:6",
+            "uk:TFA:SCHEDULE 1",
+            "uk:TFA:10"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_13",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:MA:2",
+            "uk:MA:3"
+          ],
+          "top_5": [
+            "uk:MA:3",
+            "uk:UCTA:11",
+            "uk:UCTA:16",
+            "uk:UCTA:2",
+            "uk:CRA:31"
+          ],
+          "first_hit_rank": 1
+        },
+        {
+          "id": "q_uk_14",
+          "jurisdiction": "uk",
+          "expected": [
+            "uk:UCTA:27"
+          ],
+          "top_5": [
+            "uk:UCTA:27",
+            "uk:LPCDIA:12",
+            "uk:CRA:SCHEDULE 4",
+            "uk:CRA:SCHEDULE 2",
+            "uk:CRA:32"
+          ],
+          "first_hit_rank": 1
+        }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,8 @@ Note: `CLAUSE_CLASSIFIER_BASE_MODEL` is preserved as configuration metadata for
 planned Legal-BERT fine-tuning; no transformer weights are loaded at runtime.
 """
 from dataclasses import dataclass, field
+from functools import lru_cache
+import re
 from typing import List
 
 from app.config import CLAUSE_CLASSIFIER_BASE_MODEL
@@ -215,18 +217,31 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
 ]
 
 
+@lru_cache(maxsize=512)
+def _phrase_pattern(phrase: str) -> re.Pattern[str]:
+    parts = [re.escape(part) for part in phrase.strip().split()]
+    body = r"\s+".join(parts)
+    return re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
+
+
+def _matches_any(text: str, phrases: tuple[str, ...]) -> bool:
+    if not text:
+        return False
+    return any(_phrase_pattern(p).search(text) for p in phrases if p)
+
+
 def _is_preamble_or_note(heading: str | None, text: str) -> bool:
     combined = f"{heading or ''} {text}".lower()
-    if any(
-        cue in combined
-        for cue in (
+    if _matches_any(
+        combined,
+        (
             "this agreement is entered into",
             "entered into between",
             "synthetic test document",
             "not executed or intended for legal use",
             "non-disclosure and services agreement",
             "residential tenancy agreement",
-        )
+        ),
     ):
         return True
     return False
@@ -247,9 +262,9 @@ class ClauseClassifier:
             t_low = text.lower()
             combined = f"{h_low} {t_low}".strip()
 
-            if _is_preamble_or_note(heading, text) and not any(
-                cue in t_low
-                for cue in ("shall keep", "shall indemnify", "withhold", "personal data", "governed by", "terminate")
+            if _is_preamble_or_note(heading, text) and not _matches_any(
+                t_low,
+                ("shall keep", "shall indemnify", "withhold", "personal data", "governed by", "terminate"),
             ):
                 results.append(
                     ClassifiedClause(
@@ -268,9 +283,9 @@ class ClauseClassifier:
             body_hits: list[str] = []
 
             for category, tokens in _CATEGORY_PATTERNS:
-                if h_low and any(tok in h_low for tok in tokens):
+                if h_low and _matches_any(h_low, tokens):
                     heading_hits.append(category)
-                elif any(tok in combined for tok in tokens):
+                elif _matches_any(combined, tokens):
                     body_hits.append(category)
 
             ordered_labels: list[str] = []

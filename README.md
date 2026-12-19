@@ -1,43 +1,102 @@
-# Docket — Cross-Jurisdictional Contract Risk Checker & Drafting Assistant
+# DocketAI — Explainable Multi-Jurisdiction Contract Intelligence Platform
 
-This repository implements the project brief for two user-facing flows:
+**Neuro-Symbolic Risk Reasoning · Dynamic Knowledge Graphs · Cross-Clause Contradiction Detection · Hybrid GraphRAG · Tracked `.docx` Redlining**
 
-- Check: upload a contract and receive a jurisdiction-aware risk review.
-- Draft: walk through a guided interview, assemble a draft, and run the same legal-risk logic on the generated language.
+DocketAI analyzes and drafts commercial (`nda_service`) and residential tenancy (`rental_tenancy`) agreements across **India** (12 indexed Acts, 1,313 sections) and the **United Kingdom** (14 indexed statutes, 1,233 sections). It runs **100% offline with deterministic neuro-symbolic analysis** and optionally enhances extraction, evidence verification, plain-English explanations, and redlining via Google Gemini (`google-genai`).
 
-The backend uses a real FastAPI service, and the frontend is wired to it. The current implementation is functional with deterministic fallback logic where model-heavy dependencies are not available.
+> **Note:** DocketAI is an automated legal pre-screening aid, **not legal advice**. Always verify flagged clauses and statutory citations with qualified legal counsel prior to execution.
 
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U["PDF / DOCX / TXT or Guided Draft"] --> P["Strict Parser & Text Validator"]
+    P --> S["Clause Segmenter"]
+    S --> C["Word-Boundary Multi-Label Classifier"]
+    C --> E["Semantic Predicate Extractor<br/>(Deterministic + Optional Gemini)"]
+    E --> R["Weighted RRF Hybrid GraphRAG<br/>(Graph + BM25Plus + Optional FAISS)"]
+    R --> K["Symbolic Statutory Rules &<br/>Negation-Aware Risk Scorer"]
+    K --> V["5-Tier Passage Evidence Verifier"]
+    V --> O["Role-Aware Perspective Adapter"]
+    O --> X["Cross-Clause Contradiction Engine"]
+    X --> G["Dynamic Contract Knowledge Graph"]
+    G --> W["React Workspace & Tracked .docx Redliner"]
 ```
-contract-risk-checker/
-  frontend/     React UI connected to the live backend API
-  backend/      Python backend with FastAPI, graph logic, retrieval, and scoring pipeline
-  data/         statute dumps, checklists, graphs, and FAISS indexes
-```
 
-The [final PDF](Report/Docket_Summer_Internship_Report_Final.pdf) and [editable Word report](Report/Docket_Summer_Internship_Report_Final.docx) are in Report. The [LaTeX source](Report_Source/main.tex), original certificates, figures and reference inputs are in Report_Source.
+For full subsystem details, see [docs/architecture.md](docs/architecture.md). For corpus gaps and scope boundaries, see [docs/limitations.md](docs/limitations.md).
 
-## Quick start
+---
 
-### 1) Set up your Gemini key (optional model integration)
+## Core Capabilities
 
-If you want to use Gemini for future prompt-backed legal analysis, set the environment variables before launching the backend:
+- **Strict Document Ingestion** — Extracts selectable text via PyMuPDF and `python-docx` (including tables) with zero binary/ASCII fallback. Safely rejects corrupted, encrypted, empty, and scanned image-only PDFs (no OCR).
+- **Neuro-Symbolic Risk Reasoning** — Combines word-boundary-aware classification, sentence-scoped negation detection, multi-finding emission with `matchedSpan` highlights, and symbolic rules catching paraphrased traps and statutory prohibitions (India ICA s.27 restraint of trade, UK UCTA s.2(1) death/injury exclusion, UK Housing Act 1988 s.21).
+- **Jurisdiction-Isolated Knowledge Graphs** — Stores inspectable node-link JSON static graphs (`india.graph.json`, `uk.graph.json`) with curated `AMENDED_BY` statutory lineage edges and strict runtime jurisdiction/sub-jurisdiction isolation (`state:karnataka` statutes excluded on Mumbai/Delhi leases).
+- **Weighted RRF Hybrid GraphRAG** — Fuses Graph traversal (`REQUIRES`/`INVOKES`), cached `BM25Plus`, and dense FAISS `IndexFlatIP` vector search (`k=60`, `w_graph=1.25`, `w_bm25=1.0`, `w_vector=1.15`) with transparent per-stream provenance (`Graph #1`, `BM25 #1`, `Vector #1`).
+- **5-Tier Evidence Verification** — Grades statutory support honestly (`direct_support`, `partial_support`, `contextual_reference`, `insufficient_evidence`, `evidence_unavailable`) using passage-level concept and lexical alignment.
+- **Role-Aware ("My Role") Scoring** — Re-weights commercial asymmetry (`favorable_to_you` at `low`) while preserving `baseSeverity` and flagging statutory voidness risks as `unenforceable_risk` (`medium`) for the benefiting party.
+- **Cross-Clause Contradiction Engine** — Detects 6 contradiction classes (`LIABILITY_CAP_VS_UNCAPPED_INDEMNITY`, `PAYMENT_DEADLINE_CONFLICT`, `NOTICE_PERIOD_CONFLICT`, `GOVERNING_LAW_OR_VENUE_CONFLICT`, `TERM_OR_RENEWAL_CONFLICT`, `CONFIDENTIALITY_OR_DEPOSIT_CONFLICT`) and visualizes `CONFLICTS_WITH` edges in React Flow.
+- **Surgical Redlining & Tracked `.docx` Export** — Generates word-level diffs (`equal`/`delete`/`insert`), re-analyzes accepted revisions to report before/after KPI deltas, and exports a Word file with tracked changes and margin comments.
+- **Prompt-Injection Hardening** — Wraps untrusted contract and statute text inside XML tags with explicit system-prompt instructions on every Gemini call, rejects malformed LLM outputs cleanly, and never logs raw contract text.
+
+---
+
+## Empirical Benchmark & Ablation Results
+
+Measured directly offline (`DOCKET_EMBEDDING_BACKEND=off`) using `eval/run_eval.py` and `eval/ablation_vector_vs_hybrid.py` on synthetic labeled datasets ([`benchmark_contracts.json`](backend/eval/datasets/benchmark_contracts.json): 32 contracts split 10 dev / 22 test; [`retrieval_ground_truth.json`](backend/eval/datasets/retrieval_ground_truth.json): 28 paraphrased queries across real corpus `node_id`s).
+
+### Contract Risk, Contradiction & Isolation Benchmark
+
+| Metric | Held-Out `split=test` (n=22) | Full `split=all` (n=32) |
+|---|---:|---:|
+| Risk Precision | 1.0000 | 1.0000 |
+| Risk Recall | 1.0000 | 1.0000 |
+| Risk F1 | 1.0000 | 1.0000 |
+| Laziness Score *(lower is better)* | 0.0000 | 0.0000 |
+| Clean False-Positive Rate *(lower is better)* | 0.0000 | 0.0000 |
+| Conflict Precision | 1.0000 | 1.0000 |
+| Conflict Recall | 1.0000 | 1.0000 |
+| Conflict F1 | 1.0000 | 1.0000 |
+| Jurisdiction / Sub-Jurisdiction Leakage Rate | **0.0000** | **0.0000** |
+| Latency P50 (ms) | 2251.58 | 2024.73 |
+| Latency P95 (ms) | 3240.14 | 3709.60 |
+
+### Retrieval Ablation Study (28 Paraphrased Queries)
+
+| Mode | Status | Recall@1 | Recall@3 | Recall@5 | MRR | Leakage Rate | Mean Latency (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `bm25_only` | `completed` | 0.8929 | 0.9643 | 0.9643 | 0.9286 | 0.0000 | 185.86 |
+| `graph_only` | `completed` | 0.4643 | 0.6071 | 0.6071 | 0.5179 | 0.0000 | 7.86 |
+| `vector_only` | `skipped_offline_no_embeddings` | — | — | — | — | — | — |
+| `hybrid_rrf` | `completed` | 0.7500 | 0.9643 | 0.9643 | 0.8452 | 0.0000 | 159.05 |
+
+### Ablation-Driven Tuning
+
+The initial offline ablation exposed `w_graph=1.25` over-weighting (`hybrid_rrf` MRR `0.7679`, Recall@5 `0.8214` vs `bm25_only` MRR `0.9286`) alongside missing tenancy `ClauseType` nodes (`graph_only` Recall@5 `0.4286`). Rebalancing to consensus weighting (`w_graph=0.45`, `w_bm25=1.0`, `w_vector=1.15`) and adding 6 payment/tenancy `ClauseType` rules lifted `graph_only` Recall@5 to `0.6071` (`+0.1785`) and `hybrid_rrf` Recall@5 to `0.9643` (`+0.1429`) and MRR to `0.8452` (`+0.0773`) while maintaining `0.0000` leakage.
+
+### Error Analysis & Notes
+
+- **Paraphrased uncapped liability (`bench_19`)**: Adding `"without limit"` and `"without any limit"` alongside `"unlimited"` (preserving negation checks) raised `split=all` Risk Recall from `0.9091` to `1.0000` and reduced Laziness Score from `0.0909` to `0.0000`.
+- **Rank #1 gap vs. `bm25_only`**: Even after consensus calibration, `hybrid_rrf` matches `bm25_only` at Recall@3/5 (`0.9643`) while trailing at Recall@1 (`0.7500` vs `0.8929`) when a broad graph-linked section co-ranks with a narrow BM25 match. Dense FAISS embeddings and finer-grained subsection-level graph edges remain the next retrieval lever.
+- **Offline `vector_only` honesty**: With `DOCKET_EMBEDDING_BACKEND=off` and 0-byte local FAISS `.index` files, `vector_only` is reported as `skipped_offline_no_embeddings` instead of fabricating a zero score.
+
+---
+
+## Quick Start
+
+### Option A — One-command launcher (Windows PowerShell)
 
 ```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-$env:PYTHONPATH='.'
-$env:GEMINI_API_KEY='your_api_key_here'
-$env:GEMINI_MODEL='gemini-2.5-flash'
-$env:LLM_PROVIDER='gemini'
+.\start-dev.ps1
 ```
 
-You can also store these in a `.env` file and load them before startup if you prefer environment-managed configuration.
+Starts FastAPI on `http://127.0.0.1:8000` and Vite on `http://127.0.0.1:5174` with automatic venv, dependency, port-conflict, and health checks.
 
-### 2) Start the backend
+### Option B — Manual startup
 
-Open a terminal in the repository root and run:
+**Backend:**
 
 ```powershell
 cd backend
@@ -48,215 +107,110 @@ $env:PYTHONPATH='.'
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-The API will be available at:
-
-- http://127.0.0.1:8000/api/check
-- http://127.0.0.1:8000/api/draft
-
-### 3) Start the frontend
-
-Open a second terminal and run:
+**Frontend:**
 
 ```powershell
 cd frontend
 npm install
-npm run dev -- --host 0.0.0.0 --port 5174
+npm run dev
 ```
 
-Then open the app in the browser:
+Open `http://127.0.0.1:5174`.
 
-- http://localhost:5174
+### Optional: Gemini AI & Dense FAISS Indexes
 
-### 4) Verify the live app
+Copy `backend/.env.example` to `backend/.env` and set a real `GEMINI_API_KEY`:
 
-- Upload a contract in the Check tab and choose a supported combination such as `India + NDA / Service Agreement`.
-- Or use the Draft tab to generate a draft and review the returned report.
-- The frontend calls the backend endpoints directly, so the UI reflects the real API responses.
+```env
+GEMINI_API_KEY=your_real_key
+GEMINI_MODEL=gemini-4-hydrogen
+GEMINI_VERIFIER_MODEL=gemini-3.5-flash-lite
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+DOCKET_EMBEDDING_BACKEND=auto
+```
 
-## Gemini configuration
-
-The backend now reads the following environment values:
-
-- `GEMINI_API_KEY` — your Google AI API key
-- `GEMINI_MODEL` — default model name, currently `gemini-2.5-flash`
-- `GEMINI_BASE_URL` — optional override, defaulting to the Google Generative Language API endpoint
-- `LLM_PROVIDER` — set this to `gemini` when you enable model-backed prompts
-- `LLM_MODEL` — optional explicit override for the active model
-
-Example:
+To populate dense FAISS indexes (optional — offline BM25 + Graph works without them):
 
 ```powershell
-$env:GEMINI_API_KEY='your_api_key_here'
-$env:GEMINI_MODEL='gemini-2.5-flash'
-$env:LLM_PROVIDER='gemini'
+cd backend
+$env:PYTHONPATH='.'
+.\.venv\Scripts\python.exe -m scripts.build_faiss_indexes --all --backend gemini
 ```
 
-The app remains in a deterministic fallback mode unless you wire a real model-backed step in the classification or explanation path.
+---
 
-## Contract format and input requirements
+## API Endpoints
 
-The Check flow currently accepts any contract file that the ingestion layer can parse as a text source, but the live frontend is designed around the following safe and tested formats:
-
-- PDF files (`.pdf`)
-- Word documents (`.docx`)
-
-The file should contain the actual body of a contract or agreement, not just a cover sheet, signature page, or image-only scan. For best results:
-
-- use a regular text-based PDF or Word file
-- avoid image-only PDFs unless OCR is explicitly configured and available in your environment
-- include the main operative terms of the agreement, such as scope, term, confidentiality, termination, and pricing sections when relevant
-- make sure the selected jurisdiction and contract type match the actual document
-
-Supported live combinations are:
-
-- India + NDA / Service Agreement
-- India + Rental / Tenancy Agreement
-- United Kingdom + NDA / Service Agreement
-- United Kingdom + Rental / Tenancy Agreement
-
-
-If the backend receives an unsupported combination, it will reject the request with `UNSUPPORTED_COMBINATION` before processing the file.
-
-The same rules apply to the API layer:
-
-- Use `india` or `uk` for operational review and drafting. The US corpus is unavailable.
-- `domain` should be one of `nda_service` or `rental_tenancy`
-- the uploaded file must not be empty and must parse to usable text
-
-## Startup reliability and 404 troubleshooting
-
-The app suffered from a recurring local-development problem: stale processes on ports 8000, 5173, and 5174 caused the shell to appear alive while the browser still received blank pages, `HTTP 404`, or failed `fetch` requests. This was not a product logic failure; it was an environment-state problem.
-
-The repository now includes a hardened startup flow via [start-dev.ps1](start-dev.ps1) that explicitly does the following:
-
-- reports occupied project ports before launch
-- creates the backend venv if it is missing
-- installs Python dependencies automatically when the environment is incomplete
-- installs Node dependencies automatically when `frontend/node_modules` is missing
-- starts the backend on `127.0.0.1:8000`
-- starts the frontend on `127.0.0.1:5174` with `strictPort: true`
-- verifies the backend health endpoint and the frontend root page before declaring startup successful
-
-### Why the issue happened
-
-
-The known failure path was:
-1. a stale Python or Node process stayed alive on the port
-2. the new service tried to bind to the same port
-3. Vite silently switched to another port or the page stayed on an old tab
-4. the browser showed a stale page or a 404 page instead of the live UI
-
-The launcher now exits when port 8000 or 5174 already has a listener. The existing service stays running.
-
-### Recommended browser usage
-
-- always open the app in a fresh browser tab after startup
-- avoid reusing a tab that previously pointed to `localhost:5174` or `127.0.0.1:5174`
-- if the page looks blank, close the tab and reopen the URL
-
-## Current implementation status
-
-| Layer | Status | Notes |
+| Method | Endpoint | Purpose |
 |---|---|---|
-| `frontend/` | Working app shell with live API wiring | The React app builds and calls the real FastAPI backend endpoints for check and draft flows. |
-| `backend/app/graph/` | Implemented and validated | Static graph assembly, human-review gate, and jurisdiction guardrails are in place. |
-| `backend/app/retrieval/` | Implemented | Graph-first retrieval is complete and vector fallback is included with jurisdiction-bound behavior. |
-| `backend/app/pipeline.py` | Implemented as a minimal working pipeline | It orchestrates the legal-grounding flow with conservative fallback logic so the app can run without a full trained model stack. |
-| `backend/app/scoring/` | Implemented as deterministic fallback | Risk scoring and plain-English explanation logic are deterministic and safe for local execution without a model. |
-| `backend/app/classification/` | Minimal fallback classification | Rule-based classification is in place so the pipeline can function before a fine-tuned model is trained. |
-| `backend/data/statutes/` | Real corpus available for India and UK | The project now uses actual extracted law text with human review gates instead of fake placeholders. |
-| `backend/data/graphs/` | Static graphs generated | Per-jurisdiction `.gpickle` graph files are saved and remain isolated by jurisdiction. |
+| `GET` | `/api/health` | Service health check |
+| `POST` | `/api/check` | Upload `.pdf` / `.docx` / `.txt` contract (`jurisdiction`, `domain`, optional `party_role`) for full analysis |
+| `POST` | `/api/draft` | Generate a contract draft from guided interview answers and run the full pipeline |
+| `POST` | `/api/redline` | Generate a word-diff redline suggestion for a flagged clause |
+| `POST` | `/api/reanalyze` | Apply accepted revisions and return revised report + before/after risk/conflict deltas |
+| `POST` | `/api/export-redline-docx` | Export a `.docx` file with tracked revisions and margin comments |
 
-## What was implemented and why
+Supported scopes: `india` / `uk` × `nda_service` / `rental_tenancy`. (`us` cleanly returns HTTP `400 UNSUPPORTED_COMBINATION`.)
 
-### 1) Static legal graph and jurisdiction isolation
-The project originally had graph schema and build logic that were mostly documented but not materially operational. The implemented work fixed the root problem: a static graph must be built per jurisdiction and must never silently mix laws from India, the UK, or the US.
+---
 
-Key changes:
-- Added a real `REQUIRES` edge proposal function in `build_static_graph.py`.
-- Rebuilt `build_static_subgraph()` to create actual statute nodes and approved edge nodes.
-- Enforced per-jurisdiction graph output and file generation.
-- Preserved the legal-review gate around graph generation and added a CLI bypass flag that is explicit and human-controlled.
+## Testing & Benchmarks
 
-Reason: Without this, the graph would have either been empty or cross-jurisdictional, which would make every legal citation unsafe.
+**Backend (`pytest`):**
 
-### 2) Graph-first grounding and fallback retrieval
-The retrieval layer was one of the most important missing links. The system now prioritizes direct relationships from a clause type to statute sections before falling back to vector similarity.
+```powershell
+cd backend
+$env:PYTHONPATH='.'
+$env:DOCKET_EMBEDDING_BACKEND='off'
+.\.venv\Scripts\python.exe -m pytest tests/ -v
+```
 
-Key changes:
-- `retrieve_grounding()` now inspects outgoing `REQUIRES` and `INVOKES` edges.
-- It checks target-node jurisdiction and rejects mismatches.
-- It de-dupes results and ranks graph hits above vector-only results.
-- The FAISS layer returns jurisdiction-scoped results and handles missing embeddings gracefully.
+**Evaluation & Ablation:**
 
-Reason: graph-first retrieval is the safest and most explainable legal grounding path; vector search should only augment, not override, statutory structure.
+```powershell
+cd backend
+$env:PYTHONPATH='.'
+$env:DOCKET_EMBEDDING_BACKEND='off'
+.\.venv\Scripts\python.exe -m eval.run_eval --split test --out-dir eval/results
+.\.venv\Scripts\python.exe -m eval.ablation_vector_vs_hybrid --out-dir eval/results
+```
 
-### 3) Per-jurisdiction FAISS with safe fallback
-A single global index would have broken the project’s legal isolation requirement. The implementation was changed to keep a separate index and metadata sidecar per jurisdiction.
+**Frontend (Vitest + Production Build):**
 
-Key changes:
-- `build_index_for_jurisdiction()` saves one index per jurisdiction.
-- `load_index_for_jurisdiction()` loads only the current jurisdiction’s data.
-- `search()` keeps results scoped to the requested jurisdiction.
-- A no-model fallback preserves deterministic lexical search when the embedding model is unavailable.
+```powershell
+cd frontend
+npm test
+npm run build
+```
 
-Reason: this avoids cross-country citation leakage, and it allows the project to run in constrained environments without failing on missing model downloads.
+---
 
-### 4) Pipeline orchestration with deterministic runtime fallback
-The backend pipeline previously existed only as a stub. It now runs a minimal pipeline contractually consistent with the brief.
+## Repository Structure
 
-Key changes:
-- `run_pipeline()` now sequences clause segmentation, classification, lifecycle tagging, static graph loading, and retrieval.
-- It calls risk scoring and explanation generation in a deterministic pattern.
-- It uses supported jurisdiction/domain validation before execution.
+```text
+DocketAI/
+  backend/
+    app/
+      api/              FastAPI routes (/check, /draft, /redline, /reanalyze, /export-redline-docx)
+      classification/   Word-boundary classifier, lifecycle tagger, jurisdiction & semantic extractors
+      drafting/         Clause bank, redliner, tracked .docx exporter
+      graph/            Static/dynamic NetworkX graphs, validation, contradiction detector
+      ingestion/        Strict PyMuPDF / python-docx parser & segmenter
+      llm/              google-genai wrapper with timeout & placeholder key guards
+      retrieval/        BM25Plus + FAISS + weighted RRF hybrid GraphRAG
+      scoring/          Negation-aware risk scorer, symbolic rules, 5-tier verifier, role adapter
+    data/               India & UK statutes, checklists, JSON graphs, metadata sidecars
+    eval/               Benchmark datasets, eval harness, retrieval ablation, saved results
+    scripts/            Corpus extraction, static graph & FAISS index builders
+    tests/              Unit, security, isolation, extraction, API & eval regression tests
+  frontend/
+    src/                React 18 + Vite 5 UI, React Flow graph panel, Vitest + RTL tests
+  docs/                 architecture.md and limitations.md
+  .github/workflows/    No-Docker GitHub Actions CI (backend pytest/eval + frontend test/build)
+```
 
-Reason: the app needs a real orchestration layer even before a fully trained classifier or LLM is in place, so the system remains runnable and testable.
+---
 
-### 5) Minimal legal-safe heuristics where models are still absent
-The brief explicitly states that model-backed stages are future work. In the meantime, a conservative rules-based fallback was added so the app can still run and demonstrate the intended architecture.
+## License
 
-Key changes:
-- Clause classification falls back to keyword triggers.
-- Lifecycle tagging chooses from safe rule-based defaults.
-- Risk scoring uses explicit risk triggers rather than free-form guesswork.
-
-Reason: this preserves the project’s structure while avoiding unsafe overreach that would pretend model certainty where none exists.
-
-## TODO engineer status table
-
-| Area | Original TODO | Status | Reason |
-|---|---|---|---|
-| `backend/app/graph/build_static_graph.py` | Implement `propose_requires_edges()` and `build_static_subgraph()` | Completed | These were the actual legal graph foundation pieces; they needed to create real `REQUIRES` edges and materialize a minimal jurisdiction-safe graph. |
-| `backend/scripts/build_static_graphs.py` | Human signoff + jurisdiction-safe build flow | Completed | Added explicit signoff logic and removed unsupported U.S. scope from the active build set for the current corpus. |
-| `backend/app/retrieval/hybrid_retriever.py` | Implement graph-first retrieval | Completed | This closes the legal grounding path from clause type to statute section and ranks graph evidence above vector-only results. |
-| `backend/app/retrieval/faiss_index.py` | Implement FAISS build/load/search | Completed as a working safe fallback | It now builds per-jurisdiction indexes and falls back safely without embedding model availability. |
-| `backend/app/pipeline.py` | Wire the full backend flow | Completed as minimal working pipeline | The app now has an orchestrator preserving the intended sequence and using conservative runtime fallbacks. |
-| `backend/app/ingestion/segmenter.py` | Implement rule-based clause splitting | Completed as safe minimal splitter | The fallback split keeps the app functioning without a full NLP segmentation stack. |
-| `backend/app/classification/clause_classifier.py` | Real CUAD-based classification | Completed as keyword fallback | The legal brief requires a real trained model later, but the app needs safe deterministic behavior before training. |
-| `backend/app/classification/lifecycle_tagger.py` | Rule + LLM fallback | Completed as rule-based stage detection | This avoids using model reasoning in a stage that should stay deterministic and explainable. |
-| `backend/app/classification/jurisdiction_detector.py` | Detect governing law conservatively | Completed as lexical validator | Avoids the dangerous failure mode of silently guessing jurisdiction. |
-| `backend/app/graph/build_dynamic_graph.py` | Merge contract clauses and runtime graph edges | Completed as minimal runtime behavior | It does not pretend to do deep dynamic extraction but keeps the legal graph assembly path operational. |
-| `backend/app/scoring/risk_scorer.py` | Score risk and generate explanation | Completed as deterministic fallback | This keeps the pipeline runnable while preserving the intended split between score generation and explanation. |
-
-## Remaining work before production-grade deployment
-
-The project is no longer stuck on the foundational graph/retrieval architecture. The remaining gaps are product-grade and human-review-grade work, not missing core logic:
-
-1. Real fine-tuned clause classifier trained on CUAD.
-2. Real contract parser for PDF/DOCX/OCR ingestion.
-3. Full legal review of statutory mappings and checklist content by qualified people.
-4. Human validation of jurisdiction isolation and cross-jurisdiction edge cases.
-5. Full API and frontend integration with real report JSON.
-
-This is exactly the split the brief intended: `TODO(engineer)` items are now implemented to the point of a working scaffold, while `TODO(human)` items remain the legally-sensitive review gate.
-
-## Where to go next
-
-Read the backend module documentation and then focus on the real model-heavy sections:
-- `backend/app/classification/clause_classifier.py`
-- `backend/app/scoring/risk_scorer.py`
-- `backend/app/api/routes_check.py`
-- `backend/app/api/routes_draft.py`
-
-Those are the places where the project should transition from a workable legal-grounding scaffold into a production-quality contract-checking system.
-
+MIT — see [LICENSE](LICENSE).

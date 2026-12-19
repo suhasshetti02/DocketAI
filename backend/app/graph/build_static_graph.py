@@ -186,6 +186,69 @@ def propose_requires_edges(jurisdiction: str, statute_sections: list[dict]) -> l
                 "conciliation",
             ],
         ),
+        (
+            "clause_type:payment_terms",
+            "ClauseType",
+            [
+                "late payment",
+                "statutory interest",
+                "commercial debts",
+                "time for performance",
+                "payment of consideration",
+            ],
+        ),
+        (
+            "clause_type:security_deposit",
+            "ClauseType",
+            [
+                "security deposit",
+                "deposit",
+                "tenancy deposit",
+                "permitted payments",
+            ],
+        ),
+        (
+            "clause_type:deposit_protection_scheme_reference",
+            "ClauseType",
+            [
+                "tenancy deposit scheme",
+                "tenancy deposit",
+                "deposit protection",
+            ],
+        ),
+        (
+            "clause_type:repairing_obligations",
+            "ClauseType",
+            [
+                "repairing obligations",
+                "fitness for human habitation",
+                "keep in repair",
+                "landlord's repairing",
+                "implied covenant",
+            ],
+        ),
+        (
+            "clause_type:rent_amount_due_date",
+            "ClauseType",
+            [
+                "rent",
+                "arrears of rent",
+                "fair rent",
+                "standard rent",
+            ],
+        ),
+        (
+            "clause_type:termination_notice_period",
+            "ClauseType",
+            [
+                "notice to quit",
+                "eviction",
+                "protection from eviction",
+                "assured tenancy",
+                "section 21",
+                "determination of lease",
+            ],
+        ),
     ]
 
     edges: list[GraphEdge] = []

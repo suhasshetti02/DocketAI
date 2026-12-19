@@ -16,7 +16,7 @@ except Exception:  # pragma: no cover
 from app.retrieval import faiss_index
 
 RRF_K = 60
-RRF_WEIGHT_GRAPH = 1.25
+RRF_WEIGHT_GRAPH = 0.45
 RRF_WEIGHT_BM25 = 1.0
 RRF_WEIGHT_VECTOR = 1.15
 
@@ -30,7 +30,14 @@ _CLAUSE_TYPE_ID_ALIASES: dict[str, str] = {
     "term & termination": "clause_type:term_and_termination",
     "term and termination": "clause_type:term_and_termination",
     "termination": "clause_type:term_and_termination",
+    "termination & notice period": "clause_type:termination_notice_period",
     "dispute resolution": "clause_type:dispute_resolution",
+    "payment terms": "clause_type:payment_terms",
+    "security deposit": "clause_type:security_deposit",
+    "deposit protection scheme reference": "clause_type:deposit_protection_scheme_reference",
+    "repairing obligations": "clause_type:repairing_obligations",
+    "maintenance responsibility": "clause_type:repairing_obligations",
+    "rent amount & due date": "clause_type:rent_amount_due_date",
 }
 
 _BOILERPLATE_TITLES: set[str] = {

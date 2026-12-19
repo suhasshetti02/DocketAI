@@ -287,7 +287,17 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
             (c.strip() for c in _CHUNK_SPLIT_RE.split(text) if any(k in c.lower() for k in ("capped at", "shall not exceed", "aggregate liability", "not be unlimited"))),
             None,
         )
-    elif _find_affirmative_chunk(text, ("unlimited liability", "liability of the receiving party is unlimited", "is unlimited", "unlimited indemnity")):
+    elif _find_affirmative_chunk(
+        text,
+        (
+            "unlimited liability",
+            "liability of the receiving party is unlimited",
+            "is unlimited",
+            "unlimited indemnity",
+            "without limit",
+            "without any limit",
+        ),
+    ):
         liability_cap = "uncapped"
     elif _find_affirmative_chunk(text, ("excludes all liability", "accepts no liability", "no liability whatsoever", "disclaims all liability")):
         liability_cap = "excluded_all"

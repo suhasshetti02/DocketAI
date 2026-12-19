@@ -4,6 +4,7 @@ specific plain-English explanations with optional bounded Gemini enhancement
 strictly grounded in retrieved statutes.
 """
 from dataclasses import dataclass
+from functools import lru_cache
 import re
 
 from app.llm.gemini_client import generate_text, is_gemini_enabled
@@ -36,12 +37,21 @@ class RiskFlag:
     matched_span: str | None = None
 
 
+@lru_cache(maxsize=512)
+def _phrase_pattern(phrase: str) -> re.Pattern[str]:
+    parts = [re.escape(part) for part in phrase.strip().split()]
+    body = r"\s+".join(parts)
+    return re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
+
+
 def _has_any(text: str, phrases: tuple[str, ...]) -> bool:
-    return any(p in text for p in phrases)
+    if not text:
+        return False
+    return any(_phrase_pattern(p).search(text) for p in phrases if p)
 
 
 def _has_affirmative_match(text: str, phrases: tuple[str, ...]) -> str | None:
-    """Return the matching sentence/sub-clause if a trigger phrase occurs without preceding negation."""
+    """Return the matching sentence/sub-clause if a trigger phrase occurs on word boundaries without preceding negation."""
     raw = text or ""
     if not raw.strip():
         return None
@@ -49,18 +59,13 @@ def _has_affirmative_match(text: str, phrases: tuple[str, ...]) -> str | None:
         cleaned = chunk.strip()
         if not cleaned:
             continue
-        lowered = cleaned.lower()
         for phrase in phrases:
-            needle = phrase.lower()
-            start = 0
-            while True:
-                idx = lowered.find(needle, start)
-                if idx == -1:
-                    break
-                prefix = lowered[:idx]
+            if not phrase:
+                continue
+            for match in _phrase_pattern(phrase).finditer(cleaned):
+                prefix = cleaned[: match.start()].lower()
                 if not _NEGATION_RE.search(prefix):
                     return cleaned
-                start = idx + len(needle)
     return None
 
 
@@ -273,7 +278,10 @@ def score_clause_risks(
                 is_primary=(clause_type == "Data Protection"),
             )
         else:
-            dp_med_span = _has_affirmative_match(raw_text, ("third part", "transfer", "process personal data"))
+            dp_med_span = _has_affirmative_match(
+                raw_text,
+                ("third party", "third parties", "transfer", "process personal data"),
+            )
             if dp_med_span:
                 _add(
                     RiskFlag(
@@ -315,7 +323,15 @@ def score_clause_risks(
         has_cap = _has_any(text, ("capped at", "shall not exceed", "maximum aggregate liability", "aggregate liability"))
         severe_span = _has_affirmative_match(
             raw_text,
-            ("unlimited", "regardless of fault", "accepts no liability", "indirect and consequential", "consequential damages"),
+            (
+                "unlimited",
+                "without limit",
+                "without any limit",
+                "regardless of fault",
+                "accepts no liability",
+                "indirect and consequential",
+                "consequential damages",
+            ),
         )
         is_liab_primary = clause_type in {"Indemnification", "Limitation of Liability"}
         if severe_span and not has_cap:
@@ -342,8 +358,8 @@ def score_clause_risks(
                 ),
                 is_primary=is_liab_primary,
             )
-        elif not has_cap and _has_affirmative_match(raw_text, ("indemnif", "hold harmless", "liable", "liability")) is not None and severe_span is None and not _has_any(text, ("shall not be unlimited", "not be unlimited", "neither party shall be liable")):
-            med_span = _has_affirmative_match(raw_text, ("indemnif", "hold harmless", "liable", "liability"))
+        elif not has_cap and _has_affirmative_match(raw_text, ("indemnify", "indemnifies", "indemnified", "indemnifying", "indemnification", "indemnity", "hold harmless", "liable", "liability")) is not None and severe_span is None and not _has_any(text, ("shall not be unlimited", "not be unlimited", "neither party shall be liable")):
+            med_span = _has_affirmative_match(raw_text, ("indemnify", "indemnifies", "indemnified", "indemnifying", "indemnification", "indemnity", "hold harmless", "liable", "liability"))
             _add(
                 RiskFlag(
                     clause_index=0,
@@ -503,7 +519,10 @@ def score_clause_risks(
         auto_renew_span = (
             None
             if auto_renew_disabled
-            else _has_affirmative_match(raw_text, ("renew automatically", "auto-renew", "auto-renewal is yes"))
+            else _has_affirmative_match(
+                raw_text,
+                ("renew automatically", "auto-renew", "auto-renews", "auto-renewal", "auto-renewal is yes"),
+            )
         )
         imm_term_span = _has_affirmative_match(raw_text, ("immediately without notice", "terminate immediately without notice"))
         asymmetric_lock = (

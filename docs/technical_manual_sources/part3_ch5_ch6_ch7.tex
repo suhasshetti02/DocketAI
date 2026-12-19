@@ -1,0 +1,288 @@
+
+% =========================================================================
+% CHAPTER 5: DATABASE AND DATA ARCHITECTURE
+% =========================================================================
+\chapter{Database and Data Architecture}
+
+\section{Dual-Tier Data Model: Knowledge Graph and Dense Vector Storage}
+Docket rejects traditional monolithic relational databases in favor of a specialized \textbf{Dual-Tier Legal Knowledge Store}. This storage design mirrors the cognitive duality of human legal reasoning: structured hierarchical relationships are managed via a graph, while broad semantic phrasing is indexed via a high-dimensional vector space.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.6cm, auto,
+    entity/.style={rectangle, draw=docketnavy, fill=docketlight, text width=3.4cm, text centered, rounded corners=2mm, minimum height=1.1cm, font=\sffamily\scriptsize\bfseries},
+    edgeprop/.style={font=\sffamily\tiny\color{docketteal}},
+    line/.style={draw=docketnavy, -{Latex[length=2.5mm]}, thick}]
+
+    \node [entity] (deal_type) {DealType\\(\texttt{deal\_type:nda\_service})};
+    \node [entity, right=2.0cm of deal_type] (clause_type) {ClauseType\\(\texttt{clause\_type:confidentiality})};
+    \node [entity, below=1.8cm of clause_type] (clause) {Clause (Runtime)\\(\texttt{clause:0})};
+    \node [entity, right=2.2cm of clause_type] (statute) {StatuteSection\\(\texttt{india:ICA:27})};
+    \node [entity, below=1.8cm of statute] (amendment) {StatuteSection\\(\texttt{india:DPDP:5})};
+    \node [entity, left=2.0cm of clause] (party) {Party\\(\texttt{party:receiving\_party})};
+
+    \path [line] (deal_type) -- node[above, edgeprop] {REQUIRES} (clause_type);
+    \path [line] (clause) -- node[right, edgeprop] {HAS\_STAGE} (clause_type);
+    \path [line] (clause_type) -- node[above, edgeprop] {REQUIRES / INVOKES} (statute);
+    \path [line] (amendment) -- node[right, edgeprop] {AMENDED\_BY} (statute);
+    \path [line] (clause) -- node[above, edgeprop] {DISADVANTAGES} (party);
+\end{tikzpicture}
+\caption{Docket Property Graph Entity-Relationship and Ontological Schema.}
+\label{fig:er_graph_schema}
+\end{figure}
+
+\section{Graph Node and Edge Schema Specifications}
+\subsection{Node Entities (\texttt{NodeType})}
+Every node registered in the NetworkX graph conforms to the \texttt{GraphNode} schema defined in \texttt{app/graph/schema.py}:
+\begin{enumerate}
+    \item \textbf{\texttt{StatuteSection}:} Represents an authoritative statutory section, schedule, or article (e.g., \texttt{"india:ICA:27"} for Section 27 of the Indian Contract Act, 1872). Attributes include \texttt{act}, \texttt{section\_id}, \texttt{title}, \texttt{text}, \texttt{status} (must equal \texttt{"in\_force"}), and mandatory \texttt{jurisdiction}.
+    \item \textbf{\texttt{ClauseType}:} Represents an abstract contract concept (e.g., \texttt{"clause\_type:confidentiality"}).
+    \item \textbf{\texttt{DealType}:} Represents high-level contract domains (\texttt{"deal\_type:nda\_service"} or \texttt{"deal\_type:rental\_tenancy"}).
+    \item \textbf{\texttt{Clause}:} Transient runtime nodes instantiated dynamically during contract ingestion representing a single parsed paragraph from an uploaded file.
+    \item \textbf{\texttt{Party}:} Entities bound by contractual covenants (e.g., Disclosing Party, Receiving Party, Landlord, Tenant).
+    \item \textbf{\texttt{LifecycleStage}:} Operational CLM stage (\texttt{signing}, \texttt{performance}, \texttt{termination}).
+    \item \textbf{\texttt{RiskAllocationStandard}:} Legal evaluation standard (\texttt{control}, \texttt{foreseeability}, \texttt{reliance}).
+\end{enumerate}
+
+\subsection{Edge Relationships (\texttt{EdgeType})}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{\texttt{REQUIRES} (Jurisdiction Sensitive):} Declares that a \texttt{DealType} or \texttt{ClauseType} has a mandatory statutory requirement grounded in a specific \texttt{StatuteSection}.
+    \item \textbf{\texttt{INVOKES} (Jurisdiction Sensitive):} Indicates that a specific clause directly relies upon statutory authority.
+    \item \textbf{\texttt{AMENDED\_BY} (Jurisdiction Sensitive):} Connects an older statutory section to a repealing or amending enactment.
+    \item \textbf{\texttt{CONFLICTS\_WITH}:} Identifies mutually exclusive contractual terms.
+    \item \textbf{\texttt{DISADVANTAGES}:} Connects an aggressive clause to the party bearing unmitigated legal risk.
+    \item \textbf{\texttt{HAS\_STAGE}:} Maps a clause instance to its operational lifecycle stage.
+\end{itemize}
+
+\section{Statutory Corpora Architecture}
+The repository houses real extracted statutory text in JSON format under \texttt{backend/data/statutes/}:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Republic of India Corpus (\texttt{data/statutes/india/}):} Extracted from official India Code PDFs via \texttt{scripts/extract\_statute\_sections.py}. Covers 12 core enactments including the \textit{Indian Contract Act, 1872} (192 sections), \textit{Specific Relief Act, 1963} (46 sections), \textit{Transfer of Property Act, 1882} (135 sections), \textit{Digital Personal Data Protection Act, 2023} (44 sections), \textit{Arbitration and Conciliation Act, 1996} (106 sections), and state-specific laws such as the \textit{Karnataka Rent Act, 1999} (70 sections) and \textit{Karnataka Stamp Act, 1957} (85 sections + 52 schedule articles).
+    \item \textbf{United Kingdom Corpus (\texttt{data/statutes/uk/}):} Extracted from legislation.gov.uk PDFs via \texttt{scripts/extract\_statute\_sections\_uk.py}. Covers 15 parliamentary acts including the \textit{Consumer Rights Act 2015} (101 sections), \textit{Unfair Contract Terms Act 1977} (20 sections), \textit{Housing Act 1988} (137 sections), \textit{Tenant Fees Act 2019} (37 sections), and the recent \textit{Renters' Rights Act 2025} (130 sections).
+\end{itemize}
+
+\begin{importantbox}[Model Laws Exclusion Policy]
+Model laws or draft templates not yet formally in force (e.g., India's \textit{Model Tenancy Act, 2021} and state draft rules templates) are strictly quarantined in \texttt{model\_not\_in\_force/} subdirectories. The static graph loader (\texttt{load\_statute\_text}) uses a non-recursive file glob (\texttt{*.json}) specifically so these templates are never parsed or loaded as active law.
+\end{importantbox}
+
+\section{Checklist and Clause Bank Schemas}
+\subsection{Missing-Clause Checklists (\texttt{data/checklists/})}
+Stored as flat JSON files mapped to jurisdiction and domain (e.g., \texttt{india\_\_nda\_service.json}):
+\begin{lstlisting}[language=Python]
+{
+  "_note": "DRAFT ONLY - not legally reviewed. See Section 7, item 1.",
+  "required_clause_types": [
+    "Confidentiality",
+    "Term & Termination",
+    "Scope of Services",
+    "Payment Terms",
+    "Indemnification",
+    "Limitation of Liability",
+    "Governing Law",
+    "Dispute Resolution",
+    "Return/Destruction of Materials on Termination",
+    "Non-Solicitation"
+  ]
+}
+\end{lstlisting}
+
+% =========================================================================
+% CHAPTER 6: APIS AND COMMUNICATION PROTOCOLS
+% =========================================================================
+\chapter{APIs and Communication Protocols}
+
+\section{API Architecture and Interface Contracts}
+The Docket backend exposes a RESTful HTTP service built with FastAPI. It handles synchronous multipart document uploads and JSON-based drafting requests while enforcing CORS and Pydantic schema validation.
+
+\begin{table}[htbp]
+\centering\small\sffamily
+\caption{Comprehensive API Specification Table}
+\label{tab:api_spec}
+\rowcolors{2}{tablelight}{white}
+\begin{tabularx}{\textwidth}{p{1.4cm} p{2.4cm} p{3.2cm} p{1.6cm} p{3.0cm} X}
+\toprule
+\textbf{Method} & \textbf{Endpoint} & \textbf{Purpose} & \textbf{Auth} & \textbf{Request Payload} & \textbf{Response Payload} \\
+\midrule
+\texttt{GET} & \texttt{/api/health} & Liveness probe & None & None & \texttt{\{"status": "ok"\}} \\
+\texttt{POST} & \texttt{/api/check} & Contract file audit & None & \texttt{multipart/form-data}: \texttt{jurisdiction}, \texttt{domain}, \texttt{file} & Standardized Risk Report JSON (\texttt{summary}, \texttt{stages}) \\
+\texttt{POST} & \texttt{/api/draft} & Guided contract assembly & None & \texttt{application/json}: \texttt{jurisdiction}, \texttt{domain}, \texttt{answers} & \texttt{\{"draftText": "...", "report": \{...\}\}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Detailed Request and Response Schemas}
+\subsection{The \texttt{POST /api/check} Endpoint}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Content-Type:} \texttt{multipart/form-data}
+    \item \textbf{Form Parameters:}
+    \begin{itemize}
+        \item \texttt{jurisdiction} (\texttt{str}): Canonicalized to \texttt{"india"}, \texttt{"uk"}, or \texttt{"us"}.
+        \item \texttt{domain} (\texttt{str}): Canonicalized to \texttt{"nda\_service"} or \texttt{"rental\_tenancy"}.
+        \item \texttt{file} (\texttt{UploadFile}): Binary stream of the contract document.
+    \end{itemize}
+    \item \textbf{Error Codes:}
+    \begin{itemize}
+        \item \texttt{400 Bad Request} $\to$ \texttt{"UNSUPPORTED\_COMBINATION"} (e.g., requesting US + Rental).
+        \item \texttt{400 Bad Request} $\to$ \texttt{"EMPTY\_DOCUMENT"} (file contains zero parsable characters).
+    \end{itemize}
+\end{itemize}
+
+\begin{examplebox}[Standardized Risk Report JSON Payload]
+\begin{lstlisting}[language=Python]
+{
+  "jurisdiction": "india",
+  "domain": "nda_service",
+  "generatedAt": "2026-11-29T12:34:56.789123+00:00",
+  "summary": { "high": 1, "medium": 2, "missing": 1, "ok": 0 },
+  "stages": {
+    "Signing": [
+      {
+        "id": "signing-0",
+        "severity": "medium",
+        "title": "Governing Law risk",
+        "clauseType": "Governing Law",
+        "body": "The governing law clause contains contract language that...",
+        "explanation": "This governing law risk is flagged as medium risk...",
+        "recommendation": "Review dispute escalation seats under Arbitration Act.",
+        "confidence": 0.60,
+        "disadvantages": "counterparty",
+        "citationLabel": "india:ACA:20",
+        "citationText": "Sub-section (1): The parties are free to agree on the place of arbitration..."
+      }
+    ],
+    "Performance": [ ... ],
+    "Termination": [ ... ]
+  }
+}
+\end{lstlisting}
+\end{examplebox}
+
+\section{Cross-Origin Resource Sharing (CORS) Security Architecture}
+Because the frontend runs on Vite development ports (\texttt{http://127.0.0.1:5174}) and the backend binds to \texttt{http://127.0.0.1:8000}, modern browsers enforce the Same-Origin Policy (SOP). The backend explicitly mounts \texttt{CORSMiddleware} in \texttt{app/main.py}:
+\begin{lstlisting}[language=Python]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173", "http://127.0.0.1:5173",
+        "http://localhost:5174", "http://127.0.0.1:5174",
+        "http://localhost:4173", "http://127.0.0.1:4173",
+    ],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+\end{lstlisting}
+
+% =========================================================================
+% CHAPTER 7: END-TO-END PROJECT WORKFLOWS
+% =========================================================================
+\chapter{End-to-End Project Workflows}
+
+\section{Workflow 1: The Contract Checking Lifecycle (Check Flow)}
+The primary user-facing workflow is the end-to-end ingestion, auditing, and report generation triggered when a contract file is uploaded.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 1.8cm, auto,
+    actor/.style={rectangle, draw=docketnavy, fill=docketlight, text width=2.4cm, text centered, minimum height=0.8cm, font=\sffamily\scriptsize\bfseries},
+    line/.style={draw=docketnavy, semithick},
+    msg/.style={font=\sffamily\tiny, fill=white, inner sep=1.5pt},
+    arr/.style={draw=docketnavy, -{Latex[length=2mm]}, semithick}]
+
+    % Lifeline headers
+    \node [actor] (user) {User / Browser};
+    \node [actor, right=1.6cm of user] (react) {React Client\\(CheckTab)};
+    \node [actor, right=1.6cm of react] (fastapi) {FastAPI API\\(routes\_check)};
+    \node [actor, right=1.6cm of pipe] (pipe) {Pipeline Core\\(pipeline.py)};
+    \node [actor, right=1.6cm of pipe] (graphrag) {GraphRAG\\(Retriever/Graph)};
+
+    % Lifeline dashed lines
+    \draw [line, dashed] (user) -- ++(0,-6.5);
+    \draw [line, dashed] (react) -- ++(0,-6.5);
+    \draw [line, dashed] (fastapi) -- ++(0,-6.5);
+    \draw [line, dashed] (pipe) -- ++(0,-6.5);
+    \draw [line, dashed] (graphrag) -- ++(0,-6.5);
+
+    % Sequence steps
+    \draw [arr] ($(user)+(0,-1.0)$) -- node[msg] {Upload PDF + Click Run} ($(react)+(0,-1.0)$);
+    \draw [arr] ($(react)+(0,-1.6)$) -- node[msg] {POST /api/check (FormData)} ($(fastapi)+(0,-1.6)$);
+    \draw [arr] ($(fastapi)+(0,-2.2)$) -- node[msg] {parse\_document() + run\_pipeline()} ($(pipe)+(0,-2.2)$);
+    \draw [arr] ($(pipe)+(0,-2.8)$) -- node[msg] {segment\_into\_clauses()} ($(pipe)+(0.8,-3.2)$);
+    \draw [arr] ($(pipe)+(0.8,-3.2)$) -- node[msg] {classify() + tag\_lifecycle()} ($(pipe)+(0,-3.6)$);
+    \draw [arr] ($(pipe)+(0,-4.0)$) -- node[msg] {retrieve\_grounding()} ($(graphrag)+(0,-4.0)$);
+    \draw [arr] ($(graphrag)+(0,-4.6)$) -- node[msg] {Statutory Citations (Score 1.0)} ($(pipe)+(0,-4.6)$);
+    \draw [arr] ($(pipe)+(0,-5.2)$) -- node[msg] {score\_risk() $\to$ PipelineResult} ($(fastapi)+(0,-5.2)$);
+    \draw [arr] ($(fastapi)+(0,-5.8)$) -- node[msg] {Return Report JSON} ($(react)+(0,-5.8)$);
+    \draw [arr] ($(react)+(0,-6.3)$) -- node[msg] {Render ResultView Cards} ($(user)+(0,-6.3)$);
+\end{tikzpicture}
+\caption{Sequence Diagram of the Contract Check Workflow.}
+\label{fig:check_sequence}
+\end{figure}
+
+\subsection{Detailed Trace Through Backend Function Calls}
+\begin{enumerate}
+    \item \textbf{User Selection:} The user selects \textit{"India"} and \textit{"NDA / Service Agreement"}, attaches \texttt{contract.pdf}, and clicks \textit{"Run risk check"}.
+    \item \textbf{Client Dispatch:} \texttt{CheckTab.jsx} triggers \texttt{runCheck()} in \texttt{client.js}. It validates \texttt{isSupported("India", "NDA...")}, constructs a \texttt{FormData} object, and starts the progress timer across the 5 visual pipeline stages.
+    \item \textbf{FastAPI Ingestion:} \texttt{routes\_check.py} receives the multipart request. It executes \texttt{canonical\_jurisdiction("india")} and \texttt{canonical\_domain("nda\_service")}. It calls \texttt{is\_supported("india", "nda\_service")}; if false, raises HTTP 400.
+    \item \textbf{Byte Stream Parsing:} \texttt{parse\_document("contract.pdf", file\_bytes)} is called in \texttt{app/ingestion/parser.py}. \texttt{fitz} opens the PDF stream, extracts page text, and returns a \texttt{ParsedDocument}.
+    \item \textbf{Pipeline Execution (\texttt{run\_pipeline()} in \texttt{app/pipeline.py}):}
+    \begin{itemize}
+        \item \textbf{Clause Splitting:} \texttt{segment\_into\_clauses(contract\_text)} returns a list of \texttt{RawClause} objects.
+        \item \textbf{Clause Categorization:} \texttt{\_classifier.classify(clauses)} categorizes each raw clause into a \texttt{ClassifiedClause} (e.g., \texttt{clause\_type: "Confidentiality"}).
+        \item \textbf{Graph Merge:} \texttt{load\_static\_subgraph("india")} unpickles \texttt{india.gpickle}. \texttt{merge\_contract\_clauses()} injects transient \texttt{Clause} nodes linked via \texttt{HAS\_STAGE} edges.
+        \item \textbf{Checklist Auditing:} \texttt{find\_missing\_clauses("india", "nda\_service", present\_types)} checks for required clauses absent from the contract.
+        \item \textbf{Grounding Retrieval:} For each clause, \texttt{retrieve\_grounding()} traverses \texttt{REQUIRES} edges to find linked statutory sections (such as Section 27 of ICA).
+        \item \textbf{Risk Scoring:} \texttt{score\_clause\_risk()} calculates severity (\texttt{high}), risk standard (\texttt{reliance}), and disadvantaged party (\texttt{receiving party}).
+        \item \textbf{Explanation Synthesis:} \texttt{generate\_plain\_english\_explanation()} synthesizes an executive explanation.
+    \end{itemize}
+    \item \textbf{JSON Transformation:} \texttt{\_to\_report\_json()} aggregates flags into \texttt{"Signing"}, \texttt{"Performance"}, and \texttt{"Termination"} buckets, calculates summary metrics, and returns the response.
+    \item \textbf{UI Presentation:} \texttt{ResultView.jsx} renders the risk summary bar and interactive flag cards with collapsible statutory citations.
+\end{enumerate}
+
+% -------------------------------------------------------------------------
+\section{Workflow 2: The Guided Drafting Lifecycle (Draft Flow)}
+\begin{enumerate}
+    \item \textbf{User Questionnaire:} The user selects \textit{"UK"} and \textit{"Rental / Tenancy Agreement"}, entering values for Landlord, Tenant, Tenancy Length, Deposit Amount, and Notice Period.
+    \item \textbf{Client Dispatch:} \texttt{DraftTab.jsx} triggers \texttt{runDraft()} in \texttt{client.js}, transmitting answers via JSON to \texttt{POST /api/draft}.
+    \item \textbf{Draft Assembly:} In \texttt{app/drafting/clause\_bank.py}, \texttt{assemble\_draft()} interpolates user answers into standard tenancy clauses (e.g., Tenancy grant, Deposit cap, Notice covenant).
+    \item \textbf{Symmetric Risk Check:} The backend immediately passes the freshly generated draft text directly into \texttt{run\_pipeline(draft\_text, "uk", "rental\_tenancy")}.
+    \item \textbf{Instant Validation:} The assembled text is audited for UK statutory compliance (e.g., verifying deposit against the Tenant Fees Act 2019). The endpoint returns both the draft text and the risk report simultaneously.
+\end{enumerate}
+
+% -------------------------------------------------------------------------
+\section{Workflow 3: Offline Knowledge Graph Curation and Human Signoff Gate}
+The static knowledge graph is compiled offline using \texttt{scripts/build\_static\_graphs.py}. Crucially, Docket enforces a strict \textbf{Human Review Signoff Gate}:
+\begin{lstlisting}[language=Python]
+signoff_ok = skip_signoff_check or os.environ.get("STATUTE_MAPPINGS_HUMAN_REVIEWED") == "yes"
+if not signoff_ok:
+    print("Refusing to build graph: pass --skip-signoff-check only after a person "
+          "with legal training has reviewed every proposed REQUIRES edge.", file=sys.stderr)
+    sys.exit(1)
+\end{lstlisting}
+This prevents automated scripts from generating authoritative legal graphs without certified legal signoff.
+
+\section{Source Code Navigation Matrix}
+\begin{table}[htbp]
+\centering\small\sffamily
+\caption{Comprehensive Source Code Navigation Reference}
+\label{tab:source_nav}
+\rowcolors{2}{tablelight}{white}
+\begin{tabularx}{\textwidth}{p{3.2cm} p{4.2cm} p{3.8cm} X}
+\toprule
+\textbf{Feature} & \textbf{Physical Source Path} & \textbf{Key Function / Class} & \textbf{Primary Responsibility} \\
+\midrule
+Document Parsing & \texttt{backend/app/ingestion/parser.py} & \texttt{parse\_document()} & PDF/DOCX byte stream parsing and ASCII filtering. \\
+Clause Splitting & \texttt{backend/app/ingestion/segmenter.py} & \texttt{segment\_into\_clauses()} & Sentence and heading boundary regex detection. \\
+Clause Classifier & \texttt{backend/app/classification/} \texttt{clause\_classifier.py} & \texttt{ClauseClassifier.classify()} & Semantic clause classification with keyword fallback. \\
+Jurisdiction Guard & \texttt{backend/app/graph/validation.py} & \texttt{validate\_edge\_jurisdiction()} & Intercepts and rejects cross-jurisdictional edges. \\
+Graph Retrieval & \texttt{backend/app/retrieval/} \texttt{hybrid\_retriever.py} & \texttt{retrieve\_grounding()} & Traverses graph edges, falls back to FAISS vector search. \\
+Vector Search & \texttt{backend/app/retrieval/faiss\_index.py} & \texttt{search()} & Scoped FAISS inner-product dense vector search. \\
+Missing Clauses & \texttt{backend/app/scoring/} \texttt{missing\_clause\_checker.py} & \texttt{find\_missing\_clauses()} & Set difference against statutory checklist JSON. \\
+Risk Scoring & \texttt{backend/app/scoring/risk\_scorer.py} & \texttt{score\_clause\_risk()} & Evaluates risk standards and assigns severity flags. \\
+Pipeline Core & \texttt{backend/app/pipeline.py} & \texttt{run\_pipeline()} & Orchestrates end-to-end legal check pipeline. \\
+Check Route & \texttt{backend/app/api/routes\_check.py} & \texttt{check\_contract()} & Multipart file upload handler and JSON adapter. \\
+Draft Route & \texttt{backend/app/api/routes\_draft.py} & \texttt{draft\_contract()} & Guided interview handler and draft text generator. \\
+Client API & \texttt{frontend/src/api/client.js} & \texttt{runCheck()}, \texttt{runDraft()} & Frontend HTTP dispatch with animated progress. \\
+Report View & \texttt{frontend/src/components/ResultView.jsx} & \texttt{ResultView()} & Lifecycle stage chips, summary strip, and flag cards. \\
+\bottomrule
+\end{tabularx}
+\end{table}
