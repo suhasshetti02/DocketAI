@@ -1,0 +1,19 @@
+SERVICES & CONFIDENTIALITY AGREEMENT
+
+1. Scope of Services
+Consultant shall deliver backend engineering work under mutually agreed milestones.
+
+2. Confidentiality
+Recipient shall keep confidential data secret for three (3) years excluding public information.
+
+3. Payment Terms
+Client may withhold any payment indefinitely without providing a reason and Consultant must continue working.
+
+4. Limitation of Liability
+Consultant's liability is unlimited for all indirect and consequential damages regardless of fault, while Client accepts no liability.
+
+5. Term & Termination
+Agreement runs for twelve months with thirty (30) days mutual written notice.
+
+6. Governing Law
+Governed by the laws of India.

@@ -1,0 +1,24 @@
+MUTUAL NON-DISCLOSURE AND SERVICES AGREEMENT
+
+This Mutual Non-Disclosure and Services Agreement is executed between Alpha Tech Pvt Ltd and Beta Solutions LLP.
+
+1. Scope of Services
+Service Provider shall perform software deliverables strictly per mutually signed Statements of Work. Material scope changes require mutual prior written consent.
+
+2. Confidentiality
+Both parties shall keep Confidential Information secret for three (3) years from termination, excluding information in the public domain without breach or independently developed.
+
+3. Payment Terms
+Client shall pay undisputed invoices within thirty (30) days of receipt, with disputed items notified within ten (10) business days.
+
+4. Limitation of Liability
+Each party's aggregate liability is capped at total fees paid in the preceding twelve (12) months, excluding indirect or consequential damages.
+
+5. Data Protection
+Personal data shall be processed in compliance with applicable Indian privacy laws with written notice, consent, security safeguards, and deletion upon termination.
+
+6. Term & Termination
+Either party may terminate upon thirty (30) days prior written notice. Upon termination, confidential materials shall be returned or destroyed within fifteen (15) days.
+
+7. Dispute Resolution and Governing Law
+This Agreement is governed by the laws of India with courts at Bengaluru having jurisdiction after good-faith arbitration.

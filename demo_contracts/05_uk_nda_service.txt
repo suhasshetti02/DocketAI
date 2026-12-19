@@ -1,0 +1,18 @@
+COMMERCIAL NON-DISCLOSURE AND SERVICES AGREEMENT (UK)
+
+This Agreement is made between Albion Software Ltd (Client) and Thames Data Consultancy LLP (Supplier) in London, United Kingdom.
+
+1. Scope of Services
+Supplier shall supply software consultancy services in accordance with mutually agreed statements of work with reasonable skill and care.
+
+2. Confidentiality
+Both parties shall protect proprietary information for three (3) years excluding public domain disclosures.
+
+3. Limitation of Liability
+Neither party excludes liability for death, personal injury caused by negligence, or fraud; other aggregate liability is capped at fees paid in the prior twelve months.
+
+4. Term & Termination
+Either party may terminate on thirty (30) days written notice.
+
+5. Governing Law
+This Agreement is governed by the laws of England and Wales and subject to the exclusive jurisdiction of the courts of England and Wales.

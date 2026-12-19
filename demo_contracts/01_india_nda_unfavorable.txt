@@ -1,0 +1,38 @@
+Non-Disclosure and Services Agreement
+
+This Agreement is entered into on 1 December 2026 between Meridian Demo Technologies Pvt. Ltd.
+(Disclosing Party) and Northstar Demo Consulting Pvt. Ltd. (Receiving Party), both fictional companies
+based in Bengaluru, India.
+
+1. Scope of Services
+The Receiving Party shall provide software development and technical consulting services as requested by
+the Disclosing Party. The scope may be changed by the Disclosing Party without written consent from the
+Receiving Party.
+
+2. Confidentiality
+The Receiving Party shall keep all confidential information and trade secrets secret forever, including
+information already publicly available. The Disclosing Party has no reciprocal confidentiality obligation.
+
+3. Payment
+The Disclosing Party may withhold any payment indefinitely without providing a reason. The Receiving
+Party shall continue providing services during any payment dispute.
+
+4. Indemnification and Liability
+The Receiving Party shall indemnify the Disclosing Party against all losses, including indirect and
+consequential damages, regardless of fault. The liability of the Receiving Party is unlimited, while the
+Disclosing Party accepts no liability.
+
+5. Data Protection
+The Receiving Party may collect, retain and share personal data with third parties without notice, consent or
+a defined retention period.
+
+6. Term and Termination
+The agreement shall remain effective for twelve months and renew automatically. The Disclosing Party
+may terminate immediately without notice, but the Receiving Party cannot terminate before the renewed
+term ends.
+
+7. Governing Law
+This agreement shall be governed by the laws of India. The courts of Bengaluru, Karnataka shall have
+exclusive jurisdiction.
+
+Synthetic test document only. Not executed or intended for legal use.

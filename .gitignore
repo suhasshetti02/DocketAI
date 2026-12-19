@@ -1,0 +1,45 @@
+# Reports, presentations, and documentation exports
+Report/
+Report_Source/
+Report.zip
+Report_Source.zip
+Format for Internship report.docx
+internship_report/
+final_validation/
+docs/
+
+# Exclude all Markdown files except the root README.md
+*.md
+!/README.md
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Frontend dependencies & build artifacts
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Logs & temp files
+*.log
+*.tmp
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

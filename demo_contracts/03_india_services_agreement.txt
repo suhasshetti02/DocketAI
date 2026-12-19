@@ -1,0 +1,18 @@
+MASTER CONSULTING SERVICES AGREEMENT
+
+This Master Consulting Services Agreement is entered into between Kaveri Retail Systems Pvt Ltd and Orion Cloud Advisory LLP.
+
+1. Scope of Services
+Consultant shall deliver API integration milestones described in Schedule A. Client may alter technical specifications only through mutually signed written change requests.
+
+2. Payment Terms
+Client shall settle monthly invoices within thirty (30) days of submission and shall not withhold undisputed fee amounts.
+
+3. Confidentiality
+Consultant shall preserve confidential business records for five (5) years, excluding public information and prior knowledge.
+
+4. Limitation of Liability
+Except for wilful misconduct, Consultant's aggregate liability shall not exceed total fees received under this Agreement.
+
+5. Governing Law
+This Agreement is governed by the laws of India with jurisdiction in Bengaluru, Karnataka.
