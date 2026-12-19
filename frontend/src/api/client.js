@@ -10,6 +10,9 @@ function formatApiError(status, detail) {
   if (raw.startsWith("UNSUPPORTED_COMBINATION")) {
     return "This jurisdiction and contract type combination is not supported by the active backend.";
   }
+  if (raw.startsWith("INVALID_PARTY_ROLE")) {
+    return "The selected perspective is not available for this contract type.";
+  }
   if (raw.startsWith("CORPUS_UNAVAILABLE")) {
     return "Statutory knowledge base is not configured for this jurisdiction in the active backend.";
   }
@@ -104,10 +107,11 @@ export async function checkHealth() {
   }
 }
 
-export async function analyzeContract({ jurisdiction, domain, file, signal }) {
+export async function analyzeContract({ jurisdiction, domain, partyRole = "neutral", file, signal }) {
   const form = new FormData();
   form.append("jurisdiction", jurisdiction);
   form.append("domain", domain);
+  form.append("party_role", partyRole);
   form.append("file", file);
 
   const timed = buildTimedSignal(signal, REQUEST_TIMEOUT_MS);
@@ -139,13 +143,13 @@ export async function analyzeContract({ jurisdiction, domain, file, signal }) {
   }
 }
 
-export async function generateDraft({ jurisdiction, domain, answers, signal }) {
+export async function generateDraft({ jurisdiction, domain, partyRole = "neutral", answers, signal }) {
   const timed = buildTimedSignal(signal, REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(`${API_BASE_URL}/api/draft`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jurisdiction, domain, answers }),
+      body: JSON.stringify({ jurisdiction, domain, party_role: partyRole, answers }),
       signal: timed.signal,
     });
     if (!res.ok) {
@@ -170,4 +174,122 @@ export async function generateDraft({ jurisdiction, domain, answers, signal }) {
   } finally {
     timed.cleanup();
   }
+}
+
+/** Shared JSON POST helper for the redline endpoints. */
+async function postJson(path, payload, { signal, timeoutMs = REQUEST_TIMEOUT_MS, label, asBlob = false }) {
+  const timed = buildTimedSignal(signal, timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: timed.signal,
+    });
+    if (!res.ok) throw await parseErrorResponse(res);
+    return asBlob ? await res.blob() : await res.json();
+  } catch (err) {
+    if (err?.name === "AbortError") throw new Error(`${label} cancelled.`);
+    if (err?.name === "TimeoutError") throw new Error(`${label} timed out. Check backend status and try again.`);
+    if (err instanceof TypeError) {
+      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL}. Confirm the FastAPI server is running.`);
+    }
+    throw err;
+  } finally {
+    timed.cleanup();
+  }
+}
+
+export async function requestRedline({
+  jurisdiction,
+  domain,
+  partyRole = "neutral",
+  clauseIndex,
+  clauseText,
+  clauseType,
+  riskTitle,
+  recommendation = "",
+  citation = null,
+  signal,
+}) {
+  const data = await postJson(
+    "/api/redline",
+    {
+      jurisdiction,
+      domain,
+      party_role: partyRole,
+      clause_index: clauseIndex,
+      clause_text: clauseText,
+      clause_type: clauseType,
+      risk_title: riskTitle,
+      recommendation,
+      citation,
+    },
+    { signal, label: "Redline request" }
+  );
+  if (typeof data?.proposedText !== "string") {
+    throw new Error("The backend returned an invalid redline suggestion.");
+  }
+  return { ...data, diffTokens: Array.isArray(data.diffTokens) ? data.diffTokens : [] };
+}
+
+export async function reanalyzeContract({
+  jurisdiction,
+  domain,
+  partyRole = "neutral",
+  contractText,
+  acceptedRevisions,
+  signal,
+}) {
+  const data = await postJson(
+    "/api/reanalyze",
+    {
+      jurisdiction,
+      domain,
+      party_role: partyRole,
+      contract_text: contractText,
+      accepted_revisions: acceptedRevisions,
+    },
+    { signal, label: "Re-analysis" }
+  );
+  if (!validReport(data?.report) || typeof data.revisedText !== "string") {
+    throw new Error("The backend returned an invalid re-analysis response.");
+  }
+  return data;
+}
+
+export const REDLINE_DOCX_FILENAME = "docket_redlined_contract.docx";
+
+export function exportRedlineDocx({
+  jurisdiction,
+  domain,
+  partyRole = "neutral",
+  contractText,
+  acceptedRevisions,
+  delta = null,
+  signal,
+}) {
+  return postJson(
+    "/api/export-redline-docx",
+    {
+      jurisdiction,
+      domain,
+      party_role: partyRole,
+      contract_text: contractText,
+      accepted_revisions: acceptedRevisions,
+      delta,
+    },
+    { signal, label: "DOCX export", asBlob: true }
+  );
+}
+
+export function downloadRedlineDocx(blob, filename = REDLINE_DOCX_FILENAME) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

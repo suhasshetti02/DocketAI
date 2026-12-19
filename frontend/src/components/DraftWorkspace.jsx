@@ -2,8 +2,10 @@ import { useRef, useState } from "react";
 import { generateDraft } from "../api/client";
 import {
   INTERVIEW_FIELDS,
+  OPTIONAL_DRAFT_FIELDS,
   getDomainMeta,
   getInitialAnswers,
+  getInitialOptionalAnswers,
   getJurisdictionMeta,
   isComboOperational,
 } from "../data/jurisdictions";
@@ -18,12 +20,15 @@ import EmptyState from "./EmptyState";
 import ErrorBanner from "./ErrorBanner";
 import { CheckIcon, CopyIcon, DownloadIcon, PrinterIcon } from "./Icons";
 import ReportWorkspace from "./ReportWorkspace";
+import RoleSelector from "./RoleSelector";
 import ScopeSelector from "./ScopeSelector";
 
 export default function DraftWorkspace({ onHealthHint }) {
   const [jurisdiction, setJurisdiction] = useState("india");
   const [domain, setDomain] = useState("nda_service");
   const [answers, setAnswers] = useState(() => getInitialAnswers("nda_service"));
+  const [partyRole, setPartyRole] = useState("neutral");
+  const [optional, setOptional] = useState(() => getInitialOptionalAnswers("nda_service"));
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -33,6 +38,7 @@ export default function DraftWorkspace({ onHealthHint }) {
   const abortRef = useRef(null);
 
   const fields = INTERVIEW_FIELDS[domain] || [];
+  const optionalFields = OPTIONAL_DRAFT_FIELDS[domain] || [];
   const operational = isComboOperational(jurisdiction, domain);
   const jurMeta = getJurisdictionMeta(jurisdiction);
   const domainMeta = getDomainMeta(domain);
@@ -43,6 +49,8 @@ export default function DraftWorkspace({ onHealthHint }) {
     if (nextJur === "us" && domain !== "nda_service") {
       setDomain("nda_service");
       setAnswers(getInitialAnswers("nda_service"));
+      setOptional(getInitialOptionalAnswers("nda_service"));
+      setPartyRole("neutral");
       setFieldErrors({});
     }
     setError(null);
@@ -51,9 +59,22 @@ export default function DraftWorkspace({ onHealthHint }) {
   const handleDomainChange = (nextDomain) => {
     setDomain(nextDomain);
     setAnswers(getInitialAnswers(nextDomain));
+    setOptional(getInitialOptionalAnswers(nextDomain));
+    setPartyRole("neutral");
     setFieldErrors({});
     setError(null);
     setOutput(null);
+  };
+
+  const handleOptionalChange = (name, value) => {
+    setOutput(null);
+    setOptional((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev;
+      const copy = { ...prev };
+      delete copy[name];
+      return copy;
+    });
   };
 
   const handleFieldChange = (name, value) => {
@@ -69,8 +90,8 @@ export default function DraftWorkspace({ onHealthHint }) {
 
   const validateAnswers = () => {
     const nextErrors = {};
-    for (const field of fields) {
-      const raw = String(answers[field.name] ?? "").trim();
+    for (const field of [...fields, ...optionalFields]) {
+      const raw = String((field.required === undefined ? optional : answers)[field.name] ?? "").trim();
       if (field.required && !raw) {
         nextErrors[field.name] = `${field.label} is required.`;
         continue;
@@ -105,7 +126,13 @@ export default function DraftWorkspace({ onHealthHint }) {
       const res = await generateDraft({
         jurisdiction,
         domain,
-        answers,
+        partyRole,
+        answers: {
+          ...answers,
+          ...Object.fromEntries(
+            Object.entries(optional).filter(([, v]) => String(v ?? "").trim() !== "")
+          ),
+        },
         signal: controller.signal,
       });
       setOutput(res);
@@ -125,6 +152,7 @@ export default function DraftWorkspace({ onHealthHint }) {
   const handleReset = () => {
     abortRef.current?.abort();
     setAnswers(getInitialAnswers(domain));
+    setOptional(getInitialOptionalAnswers(domain));
     setFieldErrors({});
     setError(null);
     setOutput(null);
@@ -165,6 +193,17 @@ export default function DraftWorkspace({ onHealthHint }) {
             onJurisdictionChange={handleJurisdictionChange}
             onDomainChange={handleDomainChange}
             disabled={loading}
+          />
+
+          <RoleSelector
+            idPrefix="draft"
+            domain={domain}
+            value={partyRole}
+            disabled={loading}
+            onChange={(role) => {
+              if (role !== partyRole) setOutput(null);
+              setPartyRole(role);
+            }}
           />
 
           <div className="interview-fields">
@@ -223,6 +262,55 @@ export default function DraftWorkspace({ onHealthHint }) {
               );
             })}
           </div>
+
+          <details
+            className="optional-prefs"
+            open={optionalFields.some((f) => fieldErrors[f.name]) ? true : undefined}
+          >
+            <summary>Optional Commercial Preferences</summary>
+            <div className="optional-prefs-body">
+              {optionalFields.map((field) => {
+                const inputId = `draft-opt-${field.name}`;
+                const value = optional[field.name] ?? "";
+                const fieldError = fieldErrors[field.name];
+                const placeholder =
+                  field.placeholder && typeof field.placeholder === "object"
+                    ? field.placeholder[jurisdiction] || ""
+                    : field.placeholder;
+                return (
+                  <div className="control-group" key={field.name}>
+                    <label className="field-label" htmlFor={inputId}>{field.label}</label>
+                    {field.type === "select" ? (
+                      <select
+                        id={inputId}
+                        value={value}
+                        disabled={loading}
+                        onChange={(e) => handleOptionalChange(field.name, e.target.value)}
+                      >
+                        {field.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id={inputId}
+                        type={field.type || "text"}
+                        min={field.min}
+                        max={field.max}
+                        value={value}
+                        placeholder={placeholder}
+                        disabled={loading}
+                        aria-invalid={Boolean(fieldError)}
+                        onChange={(e) => handleOptionalChange(field.name, e.target.value)}
+                      />
+                    )}
+                    {fieldError && <div className="field-error">{fieldError}</div>}
+                  </div>
+                );
+              })}
+              <div className="field-hint">Blank fields use safe defaults from the clause bank.</div>
+            </div>
+          </details>
 
           <ErrorBanner
             title="Drafting Error"

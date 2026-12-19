@@ -156,3 +156,85 @@ export function getInitialAnswers(domainId) {
     return acc;
   }, {});
 }
+
+export const PARTY_ROLES = {
+  nda_service: [
+    { id: "neutral", label: "Neutral Review" },
+    { id: "receiving_party", label: "Receiving Party / Vendor" },
+    { id: "disclosing_party", label: "Disclosing Party / Client" },
+  ],
+  rental_tenancy: [
+    { id: "neutral", label: "Neutral Review" },
+    { id: "tenant", label: "Tenant" },
+    { id: "landlord", label: "Landlord" },
+  ],
+};
+
+export function getPartyRoleLabel(domainId, roleId) {
+  const match = (PARTY_ROLES[domainId] || []).find((r) => r.id === roleId);
+  return match ? match.label : "Neutral Review";
+}
+
+/** Optional commercial preferences; placeholders may vary by jurisdiction. */
+export const OPTIONAL_DRAFT_FIELDS = {
+  nda_service: [
+    {
+      name: "liability_cap_months",
+      label: "Liability Cap (months of fees)",
+      type: "number",
+      min: 1,
+      max: 120,
+      defaultValue: "12",
+      placeholder: "12",
+    },
+    {
+      name: "confidentiality_years",
+      label: "Confidentiality Survival (years)",
+      type: "number",
+      min: 1,
+      max: 20,
+      defaultValue: "3",
+      placeholder: "3",
+    },
+    {
+      name: "dispute_method",
+      label: "Dispute Resolution",
+      type: "select",
+      options: [
+        { value: "arbitration", label: "Arbitration" },
+        { value: "courts", label: "Courts" },
+      ],
+      defaultValue: "arbitration",
+    },
+  ],
+  rental_tenancy: [
+    {
+      name: "monthly_rent",
+      label: "Monthly Rent",
+      type: "text",
+      defaultValue: "",
+      placeholder: { india: "INR 28,000", uk: "GBP 1,450" },
+    },
+    {
+      name: "rent_due_day",
+      label: "Rent Due Day",
+      type: "text",
+      defaultValue: "",
+      placeholder: { india: "5th", uk: "1st" },
+    },
+    {
+      name: "property_address",
+      label: "Property Address",
+      type: "text",
+      defaultValue: "",
+      placeholder: "Full address of the premises",
+    },
+  ],
+};
+
+export function getInitialOptionalAnswers(domainId) {
+  return (OPTIONAL_DRAFT_FIELDS[domainId] || []).reduce((acc, field) => {
+    acc[field.name] = field.defaultValue ?? "";
+    return acc;
+  }, {});
+}
