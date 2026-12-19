@@ -5,6 +5,7 @@ jurisdiction, offline. This is curation work, not an ML pipeline step.
 *** DO NOT wire this into the live API. It's a one-time (or occasionally
 re-run) offline script, invoked deliberately via scripts/build_static_graphs.py. ***
 """
+import json
 import pickle
 from pathlib import Path
 
@@ -191,13 +192,13 @@ def propose_requires_edges(jurisdiction: str, statute_sections: list[dict]) -> l
     seen: set[tuple[str, str]] = set()
 
     for section in statute_sections:
+        body = str(section.get("text_clean") or section.get("text") or "").strip()
         text_blob = " ".join(
             [
-                str(section.get("title", "")),
-                str(section.get("text", "")),
-                str(section.get("text_clean", "")),
+                str(section.get("title") or "").strip(),
+                body,
             ]
-        ).lower()
+        ).strip().lower()
         if not text_blob:
             continue
 
@@ -224,6 +225,66 @@ def propose_requires_edges(jurisdiction: str, statute_sections: list[dict]) -> l
     return edges
 
 
+def propose_amended_by_edges(jurisdiction: str, statute_sections: list[dict]) -> list[GraphEdge]:
+    """Emit curated, verified, jurisdiction-isolated AMENDED_BY edges when both nodes exist."""
+    node_ids = {s["node_id"] for s in statute_sections if s.get("jurisdiction") == jurisdiction}
+    curated: dict[str, list[tuple[str, str, str]]] = {
+        "uk": [
+            (
+                "uk:HA1988:21",
+                "uk:RRA:1",
+                "Renters' Rights Act 2025 abolishes/reforms assured shorthold / Section 21 eviction framework.",
+            ),
+            (
+                "uk:LTA:8",
+                "uk:HFHHA:1",
+                "Homes (Fitness for Human Habitation) Act 2018 inserts s.9A fitness covenant.",
+            ),
+            (
+                "uk:LTA:11",
+                "uk:HFHHA:1",
+                "Repairing obligations augmented by statutory fitness for human habitation covenant.",
+            ),
+            (
+                "uk:MA:3",
+                "uk:UCTA:8",
+                "Misrepresentation exclusion clauses are subject to the UCTA 1977 reasonableness test.",
+            ),
+            (
+                "uk:MA:3",
+                "uk:CRA:62",
+                "Consumer misrepresentation exclusions are governed by the Consumer Rights Act 2015 fairness test.",
+            ),
+        ],
+        "india": [
+            (
+                "india:ITA:43A",
+                "india:DPDP:4",
+                "Personal data protection regime updated/superseded under the Digital Personal Data Protection Act, 2023.",
+            ),
+            (
+                "india:ITA:72A",
+                "india:DPDP:4",
+                "Personal data processing obligations operate alongside the DPDP Act, 2023 framework.",
+            ),
+        ],
+    }
+
+    edges: list[GraphEdge] = []
+    for src, dst, reason in curated.get(jurisdiction, []):
+        if src in node_ids and dst in node_ids:
+            edges.append(
+                GraphEdge(
+                    source_id=src,
+                    target_id=dst,
+                    type="AMENDED_BY",
+                    jurisdiction=jurisdiction,
+                    attrs={"reason": reason, "source_type": "StatuteSection"},
+                )
+            )
+    return edges
+
+
 def build_static_subgraph(
     jurisdiction: str, approved_edges: list[GraphEdge] | None = None
 ) -> nx.MultiDiGraph:
@@ -231,13 +292,13 @@ def build_static_subgraph(
     Assemble the human-approved nodes/edges for one jurisdiction into a graph.
 
     If `approved_edges` is not supplied, this builds the candidate set from the
-    jurisdiction's statute corpus exactly as the offline static graph pipeline
-    expects. The result is a minimal, jurisdiction-isolated graph we can use for
-    graph retrieval and explanation.
+    jurisdiction's statute corpus plus curated AMENDED_BY edges.
     """
     sections = load_statute_text(jurisdiction)
     if approved_edges is None:
-        approved_edges = propose_requires_edges(jurisdiction, sections)
+        approved_edges = propose_requires_edges(jurisdiction, sections) + propose_amended_by_edges(
+            jurisdiction, sections
+        )
 
     graph = nx.MultiDiGraph()
 
@@ -256,13 +317,16 @@ def build_static_subgraph(
                 "section_id": section.get("section_id"),
                 "source_file": section.get("source_file"),
                 "status": section.get("status"),
+                "level": section.get("level", "central"),
             },
         )
         graph.add_node(node.id, **node.__dict__)
 
-    # Add the source nodes that the approved edges point to.
+    # Add the source nodes that the approved edges point to (StatuteSection nodes already exist).
     source_nodes: dict[str, GraphNode] = {}
     for edge in approved_edges:
+        if edge.source_id in graph.nodes:
+            continue
         if edge.source_id not in source_nodes:
             source_type = "DealType" if edge.source_id.startswith("deal_type:") else "ClauseType"
             source_nodes[edge.source_id] = GraphNode(
@@ -290,11 +354,12 @@ def build_static_subgraph(
 
 def save_jurisdiction_graph(jurisdiction: str, graph: nx.MultiDiGraph) -> Path:
     """
-    Never merge jurisdictions into one graph file (Section 4) — this is
-    part of the isolation-by-construction design, not just tidiness.
+    Never merge jurisdictions into one graph file (Section 4).
+    Persists an inspectable JSON node-link representation ({jurisdiction}.graph.json).
     """
     GRAPHS_DIR.mkdir(parents=True, exist_ok=True)
-    out_path = GRAPHS_DIR / f"{jurisdiction}.gpickle"
-    with open(out_path, "wb") as f:
-        pickle.dump(graph, f)
+    out_path = GRAPHS_DIR / f"{jurisdiction}.graph.json"
+    payload = nx.node_link_data(graph)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False)
     return out_path

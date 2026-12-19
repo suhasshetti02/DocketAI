@@ -9,11 +9,13 @@ from typing import Literal
 NodeType = Literal[
     "Clause", "ClauseType", "StatuteSection", "DealType",
     "Party", "RiskAllocationStandard", "LifecycleStage",
+    "Obligation", "ContractParameter",
 ]
 
 EdgeType = Literal[
     "INVOKES", "AMENDED_BY", "REQUIRES", "CONFLICTS_WITH",
-    "DISADVANTAGES", "HAS_STAGE",
+    "DISADVANTAGES", "HAS_STAGE", "BELONGS_TO_TYPE",
+    "OBLIGATES", "HAS_PARAMETER",
 ]
 
 JURISDICTION_SENSITIVE_EDGES = {"REQUIRES", "INVOKES", "AMENDED_BY"}

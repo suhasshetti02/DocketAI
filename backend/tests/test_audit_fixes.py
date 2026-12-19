@@ -23,19 +23,22 @@ from app.scoring.risk_scorer import generate_plain_english_explanation, score_cl
 def test_gemini_timeout_returns_immediately_without_waiting_on_slow_thread(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "dummy-test-key")
 
-    class _SlowModel:
-        def __init__(self, model_name):
-            self.model_name = model_name
-
-        def generate_content(self, prompt, request_options=None):
+    class _SlowModels:
+        def generate_content(self, model, contents, config=None):
             time.sleep(2.5)
             return SimpleNamespace(text="late response")
 
-    fake_genai = SimpleNamespace(
-        configure=lambda api_key: None,
-        GenerativeModel=_SlowModel,
-    )
-    monkeypatch.setitem(sys.modules, "google.generativeai", fake_genai)
+    class _FakeClient:
+        def __init__(self, api_key):
+            self.api_key = api_key
+            self.models = _SlowModels()
+
+    fake_genai = SimpleNamespace(Client=_FakeClient)
+    fake_types = SimpleNamespace(GenerateContentConfig=lambda **kwargs: SimpleNamespace(**kwargs))
+    fake_google = SimpleNamespace(genai=fake_genai)
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
 
     started = time.perf_counter()
     out = gemini_client.generate_text("hello", timeout_seconds=0.1)

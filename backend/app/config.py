@@ -57,7 +57,10 @@ def _normalize_domain(value: str) -> str:
 def is_supported(jurisdiction: str, domain: str) -> bool:
     normalized_jurisdiction = _normalize_jurisdiction(jurisdiction)
     normalized_domain = _normalize_domain(domain)
-    return normalized_domain in SUPPORTED_COMBOS.get(normalized_jurisdiction, [])
+    return (
+        normalized_jurisdiction in JURISDICTIONS
+        and normalized_domain in SUPPORTED_COMBOS.get(normalized_jurisdiction, [])
+    )
 
 
 def canonical_jurisdiction(jurisdiction: str) -> str:
@@ -66,6 +69,50 @@ def canonical_jurisdiction(jurisdiction: str) -> str:
 
 def canonical_domain(domain: str) -> str:
     return _normalize_domain(domain)
+
+
+# Supported party-role perspectives per domain (Phase 4 role-aware scoring).
+SUPPORTED_ROLES: dict[str, list[str]] = {
+    "nda_service": ["neutral", "disclosing_party", "receiving_party"],
+    "rental_tenancy": ["neutral", "landlord", "tenant"],
+}
+
+_ROLE_ALIASES: dict[str, str] = {
+    "": "neutral",
+    "neutral": "neutral",
+    "none": "neutral",
+    "disclosing_party": "disclosing_party",
+    "discloser": "disclosing_party",
+    "client": "disclosing_party",
+    "receiving_party": "receiving_party",
+    "receiver": "receiving_party",
+    "vendor": "receiving_party",
+    "service_provider": "receiving_party",
+    "supplier": "receiving_party",
+    "consultant": "receiving_party",
+    "landlord": "landlord",
+    "lessor": "landlord",
+    "tenant": "tenant",
+    "lessee": "tenant",
+    "occupier": "tenant",
+}
+
+
+def canonical_party_role(role: str | None, domain: str) -> str:
+    """Normalize a party role for the given domain, raising ValueError if unsupported."""
+    norm_domain = canonical_domain(domain)
+    allowed = SUPPORTED_ROLES.get(norm_domain)
+    if allowed is None:
+        raise ValueError(f"Unsupported domain for party role: {domain}")
+    raw = (role or "").strip().lower().replace("-", "_").replace(" ", "_")
+    raw = re.sub(r"_+", "_", raw)
+    normalized = _ROLE_ALIASES.get(raw, raw)
+    if normalized not in allowed:
+        raise ValueError(
+            f"Unsupported party role '{role}' for domain '{norm_domain}'. "
+            f"Allowed roles: {', '.join(allowed)}"
+        )
+    return normalized
 
 
 # --- Paths --------------------------------------------------------------
@@ -85,8 +132,14 @@ SENTENCE_EMBEDDING_MODEL = "sentence-transformers/all-mpnet-base-v2"  # TODO(hum
 # values become active only when you explicitly wire a model-backed step.
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "REPLACE_ME")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", GEMINI_API_KEY)
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
+GEMINI_VERIFIER_MODEL = os.getenv("GEMINI_VERIFIER_MODEL", "gemini-3.5-flash-lite")
 GEMINI_BASE_URL = os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com")
+
+# Embedding & hybrid retrieval configuration
+GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+EMBEDDING_DIMENSIONS = int(os.getenv("DOCKET_EMBEDDING_DIM", "768"))
+EMBEDDING_BACKEND = os.getenv("DOCKET_EMBEDDING_BACKEND", "auto").lower()  # auto | gemini | local | off
 
 # Generic LLM config used by any future prompt-backed pipeline stage.
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").lower()

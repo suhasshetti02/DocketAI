@@ -11,7 +11,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.api.report_serializer import serialize_report
-from app.config import canonical_domain, canonical_jurisdiction, is_supported
+from app.config import (
+    canonical_domain,
+    canonical_jurisdiction,
+    canonical_party_role,
+    is_supported,
+)
 from app.drafting.clause_bank import assemble_draft
 from app.ingestion.parser import DocumentExtractionError
 from app.pipeline import run_pipeline
@@ -23,6 +28,7 @@ class DraftRequest(BaseModel):
     jurisdiction: str
     domain: str
     answers: dict
+    party_role: str = "neutral"
 
 
 # Canonical fields and legacy aliases accepted by the assembly function.
@@ -68,13 +74,20 @@ async def draft_contract(req: DraftRequest):
         raise HTTPException(status_code=400, detail="UNSUPPORTED_COMBINATION")
 
     try:
+        normalized_role = canonical_party_role(req.party_role, domain)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"INVALID_PARTY_ROLE: {exc}") from exc
+
+    try:
         answers = _validate_answers(domain, req.answers)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"INVALID_DRAFT_ANSWER: {exc}") from exc
 
     draft_text = assemble_draft(jurisdiction, domain, answers)
     try:
-        result = await run_in_threadpool(run_pipeline, draft_text, jurisdiction, domain)
+        result = await run_in_threadpool(
+            run_pipeline, draft_text, jurisdiction, domain, party_role=normalized_role
+        )
     except DocumentExtractionError as exc:
         raise HTTPException(status_code=400, detail=f"{exc.code}: {exc}") from exc
     except FileNotFoundError as exc:

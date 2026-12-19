@@ -1,3 +1,4 @@
+import asyncio
 import json
 import math
 import os
@@ -11,10 +12,24 @@ from dotenv import load_dotenv
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_DIR / ".env", override=False)
 
+DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
+
+
+_PLACEHOLDER_API_KEYS = frozenset({
+    "replace_me",
+    "your_gemini_api_key_here",
+    "your_api_key_here",
+    "changeme",
+    "none",
+    "null",
+})
+
 
 def is_gemini_enabled() -> bool:
-    api_key = ((os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip())
-    return bool(api_key) and api_key != "REPLACE_ME"
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if len(api_key) < 10:
+        return False
+    return api_key.lower() not in _PLACEHOLDER_API_KEYS
 
 
 def _clean_json_text(raw_text: str) -> str:
@@ -23,6 +38,57 @@ def _clean_json_text(raw_text: str) -> str:
         text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"\s*```$", "", text)
     return text.strip()
+
+
+def _extract_response_text(response: Any) -> str | None:
+    text = getattr(response, "text", None)
+    if text:
+        return str(text).strip()
+
+    candidates = getattr(response, "candidates", None)
+    if candidates:
+        content = getattr(candidates[0], "content", None)
+        if content:
+            parts = getattr(content, "parts", None)
+            if parts:
+                joined = "".join(
+                    str(getattr(part, "text", ""))
+                    for part in parts
+                    if getattr(part, "text", None)
+                ).strip()
+                if joined:
+                    return joined
+    return None
+
+
+def _parse_json_response(raw: str | None) -> dict[str, Any] | None:
+    if not raw:
+        return None
+    cleaned = _clean_json_text(raw)
+    try:
+        return json.loads(cleaned)
+    except Exception:
+        match = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
+        if not match:
+            return None
+        try:
+            return json.loads(match.group(0))
+        except Exception:
+            return None
+
+
+def _resolve_timeout(timeout_seconds: float | None) -> float | None:
+    try:
+        effective = (
+            timeout_seconds
+            if timeout_seconds is not None
+            else float(os.getenv("GEMINI_TIMEOUT_SECONDS", "15"))
+        )
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(effective) or effective <= 0:
+        return None
+    return effective
 
 
 def generate_text(
@@ -35,47 +101,34 @@ def generate_text(
     if not is_gemini_enabled():
         return None
 
+    effective_timeout = _resolve_timeout(timeout_seconds)
+    if effective_timeout is None:
+        return None
+
     try:
-        import google.generativeai as genai
+        from google import genai
+        from google.genai import types
     except Exception:
         return None
 
-    api_key = ((os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip())
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if not api_key:
         return None
 
     try:
-        effective_timeout = timeout_seconds if timeout_seconds is not None else float(os.getenv("GEMINI_TIMEOUT_SECONDS", "15"))
-        if not math.isfinite(effective_timeout) or effective_timeout <= 0:
-            return None
-        genai.configure(api_key=api_key)
-        model_name = model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-        generation_model = genai.GenerativeModel(model_name=model_name)
+        client = genai.Client(api_key=api_key)
+        model_name = model or os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+        config = types.GenerateContentConfig(system_instruction=system_prompt)
     except Exception:
         return None
 
-    full_prompt = prompt if system_prompt is None else f"{system_prompt}\n\n{prompt}"
-
     def _call_model() -> str | None:
-        try:
-            response = generation_model.generate_content(
-                full_prompt,
-                request_options={"timeout": effective_timeout},
-            )
-        except TypeError:
-            response = generation_model.generate_content(full_prompt)
-        text = getattr(response, "text", None)
-        if text:
-            return text.strip()
-
-        candidates = getattr(response, "candidates", None)
-        if candidates:
-            content = getattr(candidates[0], "content", None)
-            if content:
-                parts = getattr(content, "parts", None)
-                if parts:
-                    return "".join(getattr(part, "text", "") for part in parts if getattr(part, "text", None)).strip()
-        return None
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=config,
+        )
+        return _extract_response_text(response)
 
     executor = ThreadPoolExecutor(max_workers=1)
     future = executor.submit(_call_model)
@@ -91,19 +144,66 @@ def generate_text(
         executor.shutdown(wait=False, cancel_futures=True)
 
 
-def generate_json(prompt: str, *, system_prompt: str | None = None, model: str | None = None) -> dict[str, Any] | None:
-    raw = generate_text(prompt, system_prompt=system_prompt, model=model)
-    if not raw:
+def generate_json(
+    prompt: str,
+    *,
+    system_prompt: str | None = None,
+    model: str | None = None,
+    timeout_seconds: float | None = None,
+) -> dict[str, Any] | None:
+    raw = generate_text(
+        prompt,
+        system_prompt=system_prompt,
+        model=model,
+        timeout_seconds=timeout_seconds,
+    )
+    return _parse_json_response(raw)
+
+
+async def agenerate_json(
+    prompt: str,
+    *,
+    system_prompt: str | None = None,
+    model: str | None = None,
+    response_schema: Any = None,
+    timeout_seconds: float | None = None,
+) -> dict[str, Any] | None:
+    """Async structured JSON generation via google-genai aio client with bounded timeout."""
+    if not is_gemini_enabled():
         return None
 
-    cleaned = _clean_json_text(raw)
+    effective_timeout = _resolve_timeout(timeout_seconds)
+    if effective_timeout is None:
+        return None
+
     try:
-        return json.loads(cleaned)
+        from google import genai
+        from google.genai import types
     except Exception:
-        match = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
-        if not match:
-            return None
-        try:
-            return json.loads(match.group(0))
-        except Exception:
-            return None
+        return None
+
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if not api_key:
+        return None
+
+    try:
+        client = genai.Client(api_key=api_key)
+        model_name = model or os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+        cfg_kwargs: dict[str, Any] = {
+            "system_instruction": system_prompt,
+            "response_mime_type": "application/json",
+        }
+        if response_schema is not None:
+            cfg_kwargs["response_schema"] = response_schema
+        config = types.GenerateContentConfig(**cfg_kwargs)
+        response = await asyncio.wait_for(
+            client.aio.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=config,
+            ),
+            timeout=effective_timeout,
+        )
+        return _parse_json_response(_extract_response_text(response))
+    except Exception:
+        return None

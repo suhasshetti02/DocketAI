@@ -59,6 +59,7 @@ SCHEDULE_RE = re.compile(r"^\[?F?\d*\s*SCHEDULES?\b")  # case-SENSITIVE: an actu
 # printed in caps ("SCHEDULE 1"); an ordinary body cross-reference ("Schedule 5 provides...")
 # is not, and must not be treated as the start of a new Schedule block.
 PURE_ID_RE = re.compile(r"^\[?(?:F(?P<amend>\d+))?(?P<id>\d{1,3}[A-Z]{0,2})\]?$")
+SI_HEADING_RE = re.compile(r"^(?P<id>\d{1,3}[A-Z]{0,2})\.?\s+(?P<title>[A-Z\u201c\"].+)$")
 DOTS_RE = re.compile(r"^[\.\s]{10,}")
 NOTE_REF_RE = re.compile(r"^[A-Z]\d{1,3}$")
 
@@ -142,6 +143,11 @@ def resolve_amendment_split(raw_id: str, last: tuple):
 # --------------------------------------------------------------------- parsing
 def split_sections(lines, left_margin, body_size):
     items, cur, last, mode = [], None, (0, ""), "scan"
+    has_isolated_ids = any(
+        l["bold"] and l["size"] >= body_size - 0.6 and PURE_ID_RE.match(l["text"])
+        for l in lines
+    )
+    si_mode = not has_isolated_ids
 
     def close():
         nonlocal cur
@@ -193,6 +199,19 @@ def split_sections(lines, left_margin, body_size):
                        "pages": {l["page"]}, "stage": "title", "notes": []}
                 mode = "body"
                 continue
+
+        if si_mode and not in_sched and bold and l["size"] >= body_size - 0.6 and abs(x0 - left_margin) <= 6:
+            si_m = SI_HEADING_RE.match(t)
+            if si_m:
+                real_id = si_m.group("id")
+                title_text = si_m.group("title").strip()
+                if _key(real_id) > last and len(title_text) >= 2:
+                    close()
+                    last = _key(real_id)
+                    cur = {"kind": "section", "id": real_id, "title_lines": [title_text], "lines": [],
+                           "pages": {l["page"]}, "stage": "title", "notes": []}
+                    mode = "body"
+                    continue
 
         if cur is None:
             continue

@@ -75,6 +75,8 @@ def serialize_report(
                 "jurisdiction": hit.get("jurisdiction"),
                 "source": hit.get("source"),
                 "score": float(hit.get("score") or 0.0),
+                "retrievalSignals": hit.get("retrieval_signals"),
+                "amendmentNotices": hit.get("amendment_notices") or [],
             }
             for hit in grounding_hits
             if hit.get("text") or hit.get("title")
@@ -98,6 +100,13 @@ def serialize_report(
             "riskStandard": flag.get("risk_allocation_standard"),
             "riskCategory": flag.get("risk_category", "contractual_risk"),
             "evidenceStatus": flag.get("evidence_status", "grounded" if citation else "evidence_unavailable"),
+            "evidenceReason": flag.get("evidence_reason"),
+            "supportingExcerpt": flag.get("supporting_excerpt"),
+            "evidenceVerificationSource": flag.get("evidence_verification_source", "deterministic"),
+            "matchedSpan": flag.get("matched_span"),
+            "baseSeverity": flag.get("base_severity", flag["severity"]),
+            "exposureStatus": flag.get("exposure_status", "neutral"),
+            "roleImpactSummary": flag.get("role_impact_summary"),
             "disadvantages": flag.get("disadvantaged_party"),
             "citationId": (citation.get("node_id") or citation.get("section_id")) if citation else None,
             "citationLabel": (citation.get("title") or citation.get("node_id")) if citation else None,
@@ -118,9 +127,30 @@ def serialize_report(
 
     any_gemini = any(f.get("explanation_source") == "gemini" for f in result.flags)
 
+    raw_conflicts = list(getattr(result, "conflicts", []) or [])
+    serialized_conflicts = [
+        {
+            "id": c.get("id"),
+            "conflictType": c.get("conflict_type"),
+            "severity": c.get("severity"),
+            "title": c.get("title"),
+            "description": c.get("description"),
+            "clauseAIndex": c.get("clause_a_index"),
+            "clauseBIndex": c.get("clause_b_index"),
+            "clauseAExcerpt": c.get("clause_a_excerpt"),
+            "clauseBExcerpt": c.get("clause_b_excerpt"),
+            "valueA": c.get("value_a"),
+            "valueB": c.get("value_b"),
+            "suggestedResolution": c.get("suggested_resolution"),
+            "verificationSource": c.get("verification_source", "deterministic"),
+        }
+        for c in raw_conflicts
+    ]
+
     payload = {
         "jurisdiction": jurisdiction,
         "domain": domain,
+        "partyRole": getattr(result, "party_role", "neutral"),
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "summary": {
             "high": high,
@@ -129,11 +159,21 @@ def serialize_report(
             "uncertain": uncertain,
             "missing": len(missing_checklist) if missing_checklist else missing_sev,
             "ok": low,
+            "conflicts": len(serialized_conflicts),
         },
+        "conflicts": serialized_conflicts,
         "stages": stages,
         "missingClauses": missing_checklist,
         "checklistDetails": getattr(result, "checklist_details", {}) or {},
-        "clausesReviewed": len(result.flags),
+        "clausesReviewed": (
+            getattr(result, "clauses_reviewed", None)
+            if getattr(result, "clauses_reviewed", None) is not None
+            else len({f.get("clause_index", i) for i, f in enumerate(result.flags)})
+        ),
+        "warnings": list(getattr(result, "warnings", []) or []),
+        "detectedSubJurisdiction": getattr(result, "detected_sub_jurisdiction", None),
+        "contractGraph": getattr(result, "contract_graph", None) or {"nodes": [], "edges": []},
+        "extractedSemantics": list(getattr(result, "extracted_semantics", []) or []),
         "classificationMethod": getattr(result, "classification_method", "deterministic_rules"),
         "extractedText": getattr(result, "extracted_text", ""),
         "llmEnabled": any_gemini,

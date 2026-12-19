@@ -89,9 +89,11 @@ def test_metadata_fallback_is_read_only(tmp_path, monkeypatch, corrupt):
 def test_invalid_model_timeout_uses_fallback(timeout, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "dummy")
     monkeypatch.setenv("GEMINI_TIMEOUT_SECONDS", timeout)
-    def unexpected_configure(**kwargs):
-        pytest.fail("The SDK should not be configured")
-    monkeypatch.setitem(sys.modules, "google.generativeai", SimpleNamespace(configure=unexpected_configure))
+    def unexpected_client(**kwargs):
+        pytest.fail("The SDK client should not be instantiated")
+    fake_genai = SimpleNamespace(Client=unexpected_client)
+    monkeypatch.setitem(sys.modules, "google", SimpleNamespace(genai=fake_genai))
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
     assert generate_text("Synthetic test") is None
 
 def test_duplicate_clauses_reuse_retrieval_without_collapsing_flags(monkeypatch):

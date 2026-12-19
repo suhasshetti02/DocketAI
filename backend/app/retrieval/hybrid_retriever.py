@@ -1,13 +1,24 @@
 """
-Hybrid GraphRAG retrieval (Section 3/5): combine FAISS/lexical search with
-knowledge-graph traversal so every risk citation is grounded in verified
-jurisdiction-isolated statutes.
+Weighted Reciprocal Rank Fusion (RRF) Hybrid GraphRAG retrieval:
+combines Graph traversal (REQUIRES/INVOKES), BM25Plus lexical search, and
+dense FAISS vector search with strict jurisdiction, sub-jurisdiction,
+Act-applicability, and topical title filtering.
 """
 import re
 
 import networkx as nx
 
+try:
+    from rank_bm25 import BM25Plus  # type: ignore
+except Exception:  # pragma: no cover
+    BM25Plus = None
+
 from app.retrieval import faiss_index
+
+RRF_K = 60
+RRF_WEIGHT_GRAPH = 1.25
+RRF_WEIGHT_BM25 = 1.0
+RRF_WEIGHT_VECTOR = 1.15
 
 _CLAUSE_TYPE_ID_ALIASES: dict[str, str] = {
     "confidentiality": "clause_type:confidentiality",
@@ -21,6 +32,25 @@ _CLAUSE_TYPE_ID_ALIASES: dict[str, str] = {
     "termination": "clause_type:term_and_termination",
     "dispute resolution": "clause_type:dispute_resolution",
 }
+
+_BOILERPLATE_TITLES: set[str] = {
+    "definitions",
+    "short title",
+    "interpretation",
+    "the second schedule",
+    "costs",
+    "power to make rules",
+}
+
+_OFF_TOPIC_TITLE_CUES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("licence", ("licence", "certifying authority", "electronic signature", "digital signature")),
+    ("certifying authority", ("certifying authority", "digital signature")),
+    ("motor fuel", ("motor fuel", "fuel", "petrol", "diesel")),
+    ("foreign power", ("foreign power", "national security")),
+    ("blacklisting", ("ticket", "resale", "re-sale", "sporting", "cultural event")),
+    ("investigatory powers", ("investigatory", "enforcer", "competition authority")),
+    ("excluded contracts", ("electricity", "gas supplier", "water", "utilities")),
+)
 
 
 def normalize_clause_type_id(clause_type: str) -> str:
@@ -44,16 +74,6 @@ def _metadata_lookup(jurisdiction: str) -> dict[str, dict]:
     }
 
 
-_BOILERPLATE_TITLES: set[str] = {
-    "definitions",
-    "short title",
-    "interpretation",
-    "the second schedule",
-    "costs",
-    "power to make rules",
-}
-
-
 def _act_applicable_to_clause(act_short: str | None, clause_text: str, node_id: str) -> bool:
     """Filter specialized statutes unless the clause text invokes their legal subject matter."""
     low = (clause_text or "").lower()
@@ -74,43 +94,32 @@ def _act_applicable_to_clause(act_short: str | None, clause_text: str, node_id: 
     if code in {"KRA", "KSA", "RA", "TPA"} and not any(
         t in low
         for t in (
-            "tenant",
-            "landlord",
-            "evict",
-            "rent",
-            "premises",
-            "lease",
-            "tenancy",
-            "sub-let",
-            "sublet",
-            "immovable",
-            "mortgage",
-            "stamp",
-            "registration",
+            "tenant", "landlord", "evict", "rent", "premises", "lease",
+            "tenancy", "sub-let", "sublet", "immovable", "mortgage",
+            "stamp", "registration",
         )
     ):
         return False
     return True
 
 
-_OFF_TOPIC_TITLE_CUES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("licence", ("licence", "certifying authority", "electronic signature", "digital signature")),
-    ("certifying authority", ("certifying authority", "digital signature")),
-    ("motor fuel", ("motor fuel", "fuel", "petrol", "diesel")),
-    ("foreign power", ("foreign power", "national security")),
-    ("blacklisting", ("ticket", "resale", "re-sale", "sporting", "cultural event")),
-    ("investigatory powers", ("investigatory", "enforcer", "competition authority")),
-    ("excluded contracts", ("electricity", "gas supplier", "water", "utilities")),
-)
-
-
 def _title_relevant_to_clause(raw_title: str | None, text_blob: str | None, clause_text: str) -> bool:
-    """Suppress obviously off-domain statutory headings (e.g., CA licences, motor fuel, foreign power) unless invoked."""
+    """Suppress obviously off-domain statutory headings unless explicitly invoked."""
     title_check = f"{raw_title or ''} {(text_blob or '')[:260]}".lower()
     clause_low = (clause_text or "").lower()
     for cue, required_clause_terms in _OFF_TOPIC_TITLE_CUES:
         if cue in title_check and not any(term in clause_low for term in required_clause_terms):
             return False
+    return True
+
+
+def _level_applicable(level: str | None, sub_jurisdiction: str | None) -> bool:
+    """Prevent state-specific statutes (e.g., Karnataka Rent/Stamp) from applying to other states."""
+    if not level or not str(level).startswith("state:"):
+        return True
+    state_name = str(level).split(":", 1)[1].strip().lower()
+    if sub_jurisdiction and sub_jurisdiction.strip().lower() != state_name:
+        return False
     return True
 
 
@@ -121,18 +130,16 @@ def _display_citation_title(title: str | None, act_short: str | None, section_id
     return base
 
 
-def retrieve_grounding(
-    graph: nx.MultiDiGraph,
+def _collect_graph_hits(
+    graph: nx.MultiDiGraph | None,
     jurisdiction: str,
     clause_text: str,
     clause_type_id: str,
-    top_k: int = 3,
+    *,
     extra_clause_types: list[str] | None = None,
+    sub_jurisdiction: str | None = None,
 ) -> list[dict]:
-    """
-    Walk direct graph links for canonical clause type(s), hydrate full statute text
-    from the jurisdiction metadata sidecar, then merge with scoped vector/lexical search.
-    """
+    """Traverse direct REQUIRES/INVOKES edges and rank internally via BM25/token relevance."""
     if graph is None:
         return []
 
@@ -143,14 +150,14 @@ def retrieve_grounding(
             candidate_ids.append(norm)
 
     meta_by_id = _metadata_lookup(jurisdiction)
-    graph_hits: list[dict] = []
-    seen_graph_targets: set[str] = set()
+    q_terms = faiss_index._content_tokens(clause_text or "")
+    raw_hits: list[dict] = []
+    seen_targets: set[str] = set()
 
     for node_id in candidate_ids:
         if node_id not in graph:
             continue
-        out_edges = list(graph.out_edges(node_id, data=True))
-        for _, target_id, data in out_edges:
+        for _, target_id, data in graph.out_edges(node_id, data=True):
             edge_type = data.get("type")
             if edge_type not in {"REQUIRES", "INVOKES"}:
                 continue
@@ -162,21 +169,31 @@ def retrieve_grounding(
             target_jurisdiction = target_node.get("jurisdiction") or jurisdiction
             if target_jurisdiction != jurisdiction:
                 continue
-
-            if target_id in seen_graph_targets:
+            if target_id in seen_targets:
                 continue
-            seen_graph_targets.add(target_id)
+            seen_targets.add(target_id)
 
             target_attrs = target_node.get("attrs", {}) or {}
             meta_entry = meta_by_id.get(target_id, {})
+            level = target_attrs.get("level") or meta_entry.get("level")
+            if not _level_applicable(level, sub_jurisdiction):
+                continue
+
             raw_title = target_node.get("title") or target_attrs.get("title") or meta_entry.get("title")
             title_low = (raw_title or "").strip().lower()
             if any(bp in title_low for bp in _BOILERPLATE_TITLES):
                 continue
-            act_short = target_attrs.get("act_short")
+
+            act_short = target_attrs.get("act_short") or meta_entry.get("act_short")
             if not _act_applicable_to_clause(act_short, clause_text, target_id):
                 continue
-            section_id = target_attrs.get("section_id") or target_node.get("section_id") or meta_entry.get("section_id") or target_id
+
+            section_id = (
+                target_attrs.get("section_id")
+                or target_node.get("section_id")
+                or meta_entry.get("section_id")
+                or target_id
+            )
             full_text = (
                 meta_entry.get("text")
                 or target_attrs.get("text")
@@ -185,92 +202,267 @@ def retrieve_grounding(
             )
             if not _title_relevant_to_clause(raw_title, full_text, clause_text):
                 continue
-            # Measure relevance cleanly without the strict 3-word cutoff of search()
-            q_terms = faiss_index._content_tokens(clause_text or "")
+
             t_terms = faiss_index._content_tokens(f"{raw_title or ''} {full_text or ''}")
             overlap_cnt = len(q_terms & t_terms)
-            relevance = (overlap_cnt / max(len(q_terms), 1)) if q_terms else 0.0
-            graph_hits.append(
+            tok_rel = (overlap_cnt / max(len(q_terms), 1)) if q_terms else 0.0
+            raw_hits.append(
                 {
                     "node_id": target_id,
                     "section_id": section_id,
                     "act": target_attrs.get("act"),
                     "act_short": act_short,
+                    "level": level or "central",
                     "title": _display_citation_title(raw_title, act_short, section_id),
                     "text": full_text,
                     "jurisdiction": target_jurisdiction,
-                    "score": 1.0,
-                    "_relevance": float(relevance),
-                    "_overlap": overlap_cnt,
                     "source": "graph",
                     "edge_type": edge_type,
+                    "_overlap": overlap_cnt,
+                    "_tok_rel": float(tok_rel),
                 }
             )
 
-    # For large candidate buckets (> 4), retain only links sharing substantive lexical signal,
-    # or explicitly keep targeted statutory matches when no spurious bucket flood occurs.
-    if len(graph_hits) > 4:
-        strong = [h for h in graph_hits if h.get("_overlap", 0) >= 1]
-        graph_hits = strong
+    if len(raw_hits) > 4:
+        strong = [h for h in raw_hits if h.get("_overlap", 0) >= 1]
+        raw_hits = strong
 
-    vector_hits: list[dict] = []
+    if not raw_hits:
+        return []
+
+    # Rank graph hits internally using BM25Plus over the candidate pool + token overlap
+    q_list = faiss_index._tokenize_list(clause_text or "")
+    if BM25Plus is not None and len(raw_hits) > 1 and q_list:
+        docs = [
+            faiss_index._tokenize_list(f"{h.get('title', '')} {h.get('text', '')}") or ["_empty_"]
+            for h in raw_hits
+        ]
+        scores = BM25Plus(docs).get_scores(q_list)
+        for h, s in zip(raw_hits, scores):
+            h["_bm25"] = float(s)
+    else:
+        for h in raw_hits:
+            h["_bm25"] = float(h.get("_tok_rel", 0.0))
+
+    raw_hits.sort(
+        key=lambda item: (-float(item.get("_bm25", 0.0)), -float(item.get("_tok_rel", 0.0))),
+    )
+    for h in raw_hits:
+        h["score"] = round(float(h.get("_bm25", 0.0)), 5)
+    return raw_hits
+
+
+def _filter_search_hits(
+    hits: list[dict],
+    jurisdiction: str,
+    clause_text: str,
+    *,
+    sub_jurisdiction: str | None = None,
+    source_name: str,
+) -> list[dict]:
+    filtered: list[dict] = []
+    for raw in hits:
+        item = dict(raw)
+        if "node_id" not in item and "section_id" in item:
+            item["node_id"] = item["section_id"]
+        nid = str(item.get("node_id") or "")
+        if item.get("jurisdiction", jurisdiction) != jurisdiction or (":" in nid and not nid.startswith(jurisdiction + ":")):
+            continue
+        if not _level_applicable(item.get("level"), sub_jurisdiction):
+            continue
+        title_low = (item.get("title") or "").strip().lower()
+        if any(bp in title_low for bp in _BOILERPLATE_TITLES):
+            continue
+        if not _act_applicable_to_clause(item.get("act_short"), clause_text, nid):
+            continue
+        if not _title_relevant_to_clause(item.get("title"), item.get("text"), clause_text):
+            continue
+        item.setdefault("jurisdiction", jurisdiction)
+        item["source"] = source_name
+        filtered.append(item)
+    return filtered
+
+
+def retrieve_grounding(
+    graph: nx.MultiDiGraph,
+    jurisdiction: str,
+    clause_text: str,
+    clause_type_id: str,
+    top_k: int = 3,
+    extra_clause_types: list[str] | None = None,
+    sub_jurisdiction: str | None = None,
+) -> list[dict]:
+    """
+    Fuse Graph traversal, BM25Plus lexical search, and dense FAISS vector search
+    via weighted Reciprocal Rank Fusion (RRF, k=60).
+    """
+    if graph is None:
+        return []
+
+    graph_hits = _collect_graph_hits(
+        graph,
+        jurisdiction,
+        clause_text,
+        clause_type_id,
+        extra_clause_types=extra_clause_types,
+        sub_jurisdiction=sub_jurisdiction,
+    )
+
     try:
-        raw_vec_hits = faiss_index.search(jurisdiction, clause_text, top_k=top_k * 2)
-        vector_hits = [
-            h
-            for h in raw_vec_hits
-            if _act_applicable_to_clause(h.get("act_short"), clause_text, str(h.get("node_id") or ""))
-            and _title_relevant_to_clause(h.get("title"), h.get("text"), clause_text)
-        ][:top_k]
-    except (NotImplementedError, AttributeError):
-        vector_hits = []
+        raw_bm25 = faiss_index.bm25_search(
+            jurisdiction, clause_text, top_k=top_k * 3, sub_jurisdiction=sub_jurisdiction
+        )
+        bm25_hits = _filter_search_hits(
+            raw_bm25, jurisdiction, clause_text, sub_jurisdiction=sub_jurisdiction, source_name="bm25"
+        )
+    except Exception:
+        bm25_hits = []
+
+    try:
+        raw_vec = faiss_index.vector_search(
+            jurisdiction, clause_text, top_k=top_k * 3, sub_jurisdiction=sub_jurisdiction
+        )
+        vector_hits = _filter_search_hits(
+            raw_vec, jurisdiction, clause_text, sub_jurisdiction=sub_jurisdiction, source_name="vector"
+        )
     except Exception:
         vector_hits = []
 
-    normalized_vector_hits: list[dict] = []
-    for hit in vector_hits:
-        item = dict(hit)
-        if "node_id" not in item and "section_id" in item:
-            item["node_id"] = item["section_id"]
-        item.setdefault("jurisdiction", jurisdiction)
-        item.setdefault("source", "vector")
-        item.setdefault("score", 0.0)
-        item["_relevance"] = float(item["score"])
-        normalized_vector_hits.append(item)
+    fused: dict[str, dict] = {}
+    ranks: dict[str, dict[str, int | None]] = {}
+    scores_rrf: dict[str, float] = {}
+    streams_seen: dict[str, list[str]] = {}
 
-    combined: dict[str, dict] = {}
-    for hit in graph_hits + normalized_vector_hits:
-        key = hit.get("node_id") or hit.get("section_id") or hit.get("id")
-        if not key:
-            continue
-        existing = combined.get(key)
-        if existing is None:
-            combined[key] = hit
-            continue
-        if hit.get("source") == "graph" and existing.get("source") != "graph":
-            combined[key] = hit
-        elif hit.get("source") == "graph" and existing.get("source") == "graph":
-            if hit.get("_relevance", 0.0) > existing.get("_relevance", 0.0):
-                combined[key] = hit
+    def _register(hit_list: list[dict], stream: str, weight: float) -> None:
+        for rank_idx, hit in enumerate(hit_list, start=1):
+            key = str(hit.get("node_id") or hit.get("section_id") or hit.get("id") or "")
+            if not key:
+                continue
+            if key not in fused:
+                fused[key] = dict(hit)
+                ranks[key] = {"graphRank": None, "bm25Rank": None, "vectorRank": None}
+                scores_rrf[key] = 0.0
+                streams_seen[key] = []
+            elif stream == "graph":
+                # Prefer rich graph display title & edge metadata
+                existing = fused[key]
+                existing["title"] = hit.get("title") or existing.get("title")
+                existing["edge_type"] = hit.get("edge_type") or existing.get("edge_type")
+                if not existing.get("text") and hit.get("text"):
+                    existing["text"] = hit["text"]
 
-    ranked = sorted(
-        combined.values(),
-        key=lambda item: (
-            0 if item.get("source") == "graph" else 1,
-            -float(item.get("_relevance") or 0.0),
-            -float(item.get("score") or 0.0),
+            rank_key = f"{stream}Rank"
+            if ranks[key][rank_key] is None:
+                ranks[key][rank_key] = rank_idx
+                scores_rrf[key] += weight / (RRF_K + rank_idx)
+                streams_seen[key].append(stream)
+
+    _register(graph_hits, "graph", RRF_WEIGHT_GRAPH)
+    _register(bm25_hits, "bm25", RRF_WEIGHT_BM25)
+    _register(vector_hits, "vector", RRF_WEIGHT_VECTOR)
+
+    ordered_keys = sorted(
+        fused.keys(),
+        key=lambda k: (
+            -scores_rrf[k],
+            0 if ranks[k]["graphRank"] is not None else 1,
+            k,
         ),
     )
 
     cleaned: list[dict] = []
-    for item in ranked[:top_k]:
-        out = dict(item)
-        out.pop("_relevance", None)
+    for key in ordered_keys[:top_k]:
+        out = dict(fused[key])
+        rrf_val = round(scores_rrf[key], 5)
+        out["score"] = rrf_val
+        streams = streams_seen[key]
+        out["source"] = "hybrid" if len(streams) > 1 else streams[0]
+        out["retrieval_signals"] = {
+            **ranks[key],
+            "rrfScore": rrf_val,
+        }
+        amendment_notices: list[dict] = []
+        if key in graph:
+            for _, target_id, edata in graph.out_edges(key, data=True):
+                if edata.get("type") != "AMENDED_BY":
+                    continue
+                target_node = graph.nodes.get(target_id) or {}
+                if target_node.get("jurisdiction") and target_node.get("jurisdiction") != jurisdiction:
+                    continue
+                t_attrs = target_node.get("attrs", {}) or {}
+                amendment_notices.append(
+                    {
+                        "targetNodeId": target_id,
+                        "targetTitle": _display_citation_title(
+                            t_attrs.get("title") or target_node.get("title"),
+                            t_attrs.get("act_short"),
+                            t_attrs.get("section_id"),
+                        ),
+                        "reason": edata.get("reason") or "Amended or supplemented by subsequent statute.",
+                    }
+                )
+        if amendment_notices:
+            out["amendment_notices"] = amendment_notices
         out.pop("_overlap", None)
+        out.pop("_tok_rel", None)
+        out.pop("_bm25", None)
         cleaned.append(out)
     return cleaned
 
 
-def retrieve_vector_only(jurisdiction: str, clause_text: str, top_k: int = 3) -> list[dict]:
-    """Vector-only baseline, used by the ablation test (Section 6)."""
-    return faiss_index.search(jurisdiction, clause_text, top_k=top_k)
+def retrieve_bm25_only(
+    jurisdiction: str,
+    clause_text: str,
+    top_k: int = 3,
+    sub_jurisdiction: str | None = None,
+) -> list[dict]:
+    """BM25-only retrieval baseline with shared jurisdiction/topic guards."""
+    raw = faiss_index.bm25_search(
+        jurisdiction, clause_text, top_k=top_k * 2, sub_jurisdiction=sub_jurisdiction
+    )
+    return _filter_search_hits(
+        raw, jurisdiction, clause_text, sub_jurisdiction=sub_jurisdiction, source_name="bm25"
+    )[:top_k]
+
+
+def retrieve_vector_only(
+    jurisdiction: str,
+    clause_text: str,
+    top_k: int = 3,
+    sub_jurisdiction: str | None = None,
+) -> list[dict]:
+    """Vector-only FAISS retrieval baseline with shared jurisdiction/topic guards."""
+    raw = faiss_index.vector_search(
+        jurisdiction, clause_text, top_k=top_k * 2, sub_jurisdiction=sub_jurisdiction
+    )
+    return _filter_search_hits(
+        raw, jurisdiction, clause_text, sub_jurisdiction=sub_jurisdiction, source_name="vector"
+    )[:top_k]
+
+
+def retrieve_graph_only(
+    graph: nx.MultiDiGraph,
+    jurisdiction: str,
+    clause_text: str,
+    clause_type_id: str,
+    top_k: int = 3,
+    extra_clause_types: list[str] | None = None,
+    sub_jurisdiction: str | None = None,
+) -> list[dict]:
+    """Graph-only traversal baseline with shared jurisdiction/topic guards."""
+    hits = _collect_graph_hits(
+        graph,
+        jurisdiction,
+        clause_text,
+        clause_type_id,
+        extra_clause_types=extra_clause_types,
+        sub_jurisdiction=sub_jurisdiction,
+    )
+    cleaned: list[dict] = []
+    for h in hits[:top_k]:
+        out = dict(h)
+        out.pop("_overlap", None)
+        out.pop("_tok_rel", None)
+        out.pop("_bm25", None)
+        cleaned.append(out)
+    return cleaned
