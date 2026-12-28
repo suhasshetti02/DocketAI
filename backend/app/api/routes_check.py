@@ -16,6 +16,7 @@ from app.config import (
     canonical_party_role,
     is_supported,
 )
+from app.demo_policy import is_approved_sample_text, is_public_demo
 from app.ingestion.parser import DocumentExtractionError, parse_document
 from app.pipeline import run_pipeline
 from app.provider_policy import stage_timer
@@ -74,6 +75,12 @@ async def check_contract(
 
     if not parsed.raw_text.strip():
         raise HTTPException(status_code=400, detail="EMPTY_DOCUMENT")
+
+    if is_public_demo() and not is_approved_sample_text(parsed.raw_text):
+        raise HTTPException(
+            status_code=403,
+            detail="DEMO_SAMPLE_ONLY: Public demo mode accepts only the three approved fictional sample contracts.",
+        )
 
     try:
         result = await run_in_threadpool(

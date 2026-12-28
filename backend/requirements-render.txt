@@ -1,0 +1,22 @@
+# Lightweight Linux CPU-only production dependencies for Render.
+# Excludes PyTorch, MCP stdio server, and pytest to minimize RAM and slug size.
+fastapi==0.168.5
+uvicorn==0.58.0
+pydantic==2.14.4
+python-multipart==0.0.37
+
+# Document extraction
+PyMuPDF==1.24.10
+python-docx==1.1.2
+python-dotenv==1.0.1
+
+# Knowledge graph & hybrid retrieval (BM25Plus + FAISS CPU)
+networkx==3.3
+rank-bm25==0.2.2
+numpy>=1.26.4,<2.3
+faiss-cpu>=1.8.0
+
+# Local CPU ONNX embeddings (no PyTorch)
+onnxruntime>=1.18.0
+tokenizers>=0.19.0
+huggingface_hub>=0.24.0

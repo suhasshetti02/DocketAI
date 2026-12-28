@@ -1,14 +1,45 @@
-"""Limit in-flight work and request bytes before multipart parsing."""
+"""Limit in-flight work, request bytes, and (in demo/configured mode) per-IP rate."""
 import asyncio
+import os
+from collections import deque
+from time import monotonic
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from app import limits
+
+
+def _rate_limit_per_min() -> int:
+    raw = os.getenv("DOCKET_RATE_LIMIT_PER_MIN", "").strip()
+    if raw.isascii() and raw.isdigit():
+        return int(raw)
+    return 30 if os.getenv("DOCKET_PUBLIC_DEMO", "0").strip() == "1" else 0
 
 
 class RequestGuard:
     def __init__(self, app):
         self.app = app
         self.slots = asyncio.Semaphore(2)
+        self._hits: dict[str, deque[float]] = {}
+
+    def _allow_ip(self, scope) -> bool:
+        limit = _rate_limit_per_min()
+        if limit <= 0:
+            return True
+        now = monotonic()
+        cutoff = now - 60.0
+        headers = Headers(scope=scope)
+        forwarded = (headers.get("x-forwarded-for") or "").split(",", 1)[0].strip()
+        client_ip = forwarded or (scope.get("client")[0] if scope.get("client") else "unknown")
+        # Bounded table to avoid memory growth under spoofed/many IPs
+        if len(self._hits) > 2048:
+            self._hits.clear()
+        bucket = self._hits.setdefault(client_ip, deque())
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        if len(bucket) >= limit:
+            return False
+        bucket.append(now)
+        return True
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -34,6 +65,8 @@ class RequestGuard:
                 return await self.app(scope, receive, safe_send)
             except Exception:
                 return await reply(500, "Service unavailable.")
+        if not self._allow_ip(scope):
+            return await reply(429, "Rate limit exceeded. Please wait a minute and retry.")
         path = scope["path"]
         cap = {"/api/check": limits.UPLOAD + 65536, "/api/ask": 8192,
                "/api/draft": 131072, "/api/redline": 1024**2}.get(path, 16 * 1024**2)

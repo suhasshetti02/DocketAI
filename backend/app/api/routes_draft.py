@@ -18,6 +18,7 @@ from app.config import (
     canonical_party_role,
     is_supported,
 )
+from app.demo_policy import is_public_demo
 from app.drafting.clause_bank import assemble_draft
 from app.ingestion.parser import DocumentExtractionError
 from app.pipeline import run_pipeline
@@ -93,6 +94,11 @@ def _validate_answers(domain: str, answers: dict) -> dict[str, str]:
 
 @router.post("/api/draft")
 async def draft_contract(req: DraftRequest):
+    if is_public_demo():
+        raise HTTPException(
+            status_code=403,
+            detail="DEMO_RESTRICTED: Custom contract drafting is disabled in public demo mode.",
+        )
     jurisdiction = canonical_jurisdiction(req.jurisdiction)
     domain = canonical_domain(req.domain)
 

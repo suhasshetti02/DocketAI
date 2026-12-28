@@ -17,6 +17,7 @@ from app.config import (
     canonical_party_role,
     is_supported,
 )
+from app.demo_policy import is_approved_sample_clause, is_approved_sample_text, is_public_demo
 from app.drafting.docx_redline_exporter import build_redlined_docx_bytes
 from app.drafting.redliner import (
     apply_redlines_to_text, generate_clause_redline, document_binding, material_changes, protected_terms,
@@ -109,6 +110,11 @@ def _pipeline_or_400(text: str, jur: str, dom: str, role: str):
 
 @router.post("/api/redline")
 async def redline_clause(req: RedlineRequest):
+    if is_public_demo() and not is_approved_sample_clause(req.clause_text):
+        raise HTTPException(
+            status_code=403,
+            detail="DEMO_SAMPLE_ONLY: Redline suggestions in public demo mode are restricted to approved fictional samples.",
+        )
     jur, dom, role = _validate(req.jurisdiction, req.domain, req.party_role)
     suggestion = await run_in_threadpool(
         generate_clause_redline,
@@ -238,6 +244,11 @@ def _delta(old, new):
 
 @router.post("/api/reanalyze")
 async def reanalyze_contract(req: ReanalyzeRequest):
+    if is_public_demo() and not is_approved_sample_text(req.contract_text):
+        raise HTTPException(
+            status_code=403,
+            detail="DEMO_SAMPLE_ONLY: Re-analysis in public demo mode is restricted to approved fictional samples.",
+        )
     jur, dom, role = _validate(req.jurisdiction, req.domain, req.party_role)
     binding = document_binding(req.contract_text, jur, dom)
     try:
@@ -265,6 +276,11 @@ async def reanalyze_contract(req: ReanalyzeRequest):
 
 @router.post("/api/export-redline-docx")
 async def export_redline_docx(req: ExportRedlineRequest):
+    if is_public_demo() and not is_approved_sample_text(req.contract_text):
+        raise HTTPException(
+            status_code=403,
+            detail="DEMO_SAMPLE_ONLY: DOCX export in public demo mode is restricted to approved fictional samples.",
+        )
     jur, dom, role = _validate(req.jurisdiction, req.domain, req.party_role)
     try:
         data = await run_in_threadpool(

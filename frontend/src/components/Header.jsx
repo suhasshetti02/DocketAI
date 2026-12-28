@@ -73,7 +73,9 @@ export default function Header({
   const isReady = isOnline && health.ready !== false;
 
   const statusText = isOnline
-    ? health.ready === true
+    ? health.publicDemo
+      ? "Public Demo · Local Engine"
+      : health.ready === true
       ? "Local-First · Ready"
       : health.ready === false
       ? "Limited"
@@ -170,7 +172,9 @@ export default function Header({
                   <div className="dk-popover-title">Processing &amp; Readiness</div>
                   <p className="dk-popover-desc">
                     {isOffline
-                      ? "Backend is offline. Runtime processing capabilities cannot be verified until reconnected."
+                      ? "Backend is unreachable (if hosted on a free cloud tier, it may be waking up from sleep — wait 30–60 s and click Retry)."
+                      : health.publicDemo
+                      ? "Public demo mode: restricted to approved fictional sample contracts. Analysis runs on this hosted backend using MiniLM ONNX, FAISS, BM25Plus, and NetworkX. External AI APIs are disabled."
                       : health.local
                       ? "Contracts are analyzed locally on this machine by default (MiniLM ONNX, FAISS, BM25Plus, NetworkX)."
                       : "Processing mode could not be verified from the backend."}

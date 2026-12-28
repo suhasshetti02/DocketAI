@@ -50,6 +50,7 @@ export default function App() {
       providerStatus: res.ok ? res.providerStatus : undefined,
       latencyMs: res.ok ? res.latencyMs ?? null : null,
       local: res.ok ? res.processingMode === "local" : false,
+      publicDemo: res.ok ? res.publicDemo === true : false,
       cloudAvailable: res.ok ? res.cloudAvailable : false,
     });
   }, [chooseMode]);

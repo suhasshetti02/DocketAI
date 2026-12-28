@@ -9,6 +9,7 @@ from app.retrieval import faiss_index as retrieval
 from app.scoring.missing_clause_checker import load_checklist
 from app.drafting.clause_bank import load_clause_bank
 from app.llm.gemini_client import has_gemini_key
+from app.demo_policy import is_public_demo
 from app.provider_policy import cloud_available
 
 
@@ -65,5 +66,6 @@ def capabilities():
     regions = local_status(int(monotonic() // 60))
     configured = has_gemini_key()
     return dict(status="ok", ready=all(r["ready"] for r in regions.values()), regions=regions,
-                processingMode="local", cloudAvailable=cloud_available() and configured,
+                processingMode="local", publicDemo=is_public_demo(),
+                cloudAvailable=cloud_available() and configured,
                 providerConfigured=configured, providerVerified=False, providerStatus="unverified")

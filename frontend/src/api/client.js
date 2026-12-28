@@ -54,7 +54,7 @@ function processingHeaders(ask = false) {
 }
 
 const REQUEST_TIMEOUT_MS = 90000;
-const HEALTH_TIMEOUT_MS = 10000;
+const HEALTH_TIMEOUT_MS = 20000;
 
 function formatApiError(status, detail) {
   if (Array.isArray(detail?.revisionOutcomes)) {
@@ -62,6 +62,12 @@ function formatApiError(status, detail) {
   }
   const raw = typeof detail === "string" ? detail : "";
   const stripped = raw.includes(": ") ? raw.split(": ", 2)[1] : raw;
+  if (raw.startsWith("DEMO_SAMPLE_ONLY")) {
+    return stripped || "Public demo mode accepts only the three approved fictional sample contracts.";
+  }
+  if (raw.startsWith("DEMO_RESTRICTED")) {
+    return stripped || "Custom contract drafting is disabled in public demo mode. Run DocketAI locally for full access.";
+  }
   if (raw.startsWith("UNSUPPORTED_COMBINATION")) {
     return "This jurisdiction and contract type combination is not supported by the active backend.";
   }
@@ -154,6 +160,7 @@ export async function checkHealth() {
     return {
       ok: data?.status === "ok",
       processingMode: data?.processingMode,
+      publicDemo: data?.publicDemo === true,
       ready: data?.ready,
       regions: data?.regions,
       providerStatus: data?.providerStatus,
@@ -198,7 +205,7 @@ export async function analyzeContract({ jurisdiction, domain, partyRole = "neutr
       throw new Error("Analysis request timed out after 90 seconds. Check backend status and try again.");
     }
     if (err instanceof TypeError) {
-      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. Confirm the FastAPI server is running.`);
+      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. On free cloud hosting, the backend may be waking from sleep (cold start takes ~30–60 s) — retry shortly.`);
     }
     throw err;
   } finally {
@@ -233,7 +240,7 @@ export async function generateDraft({ jurisdiction, domain, partyRole = "neutral
       throw new Error("Draft request timed out after 90 seconds. Check backend status and try again.");
     }
     if (err instanceof TypeError) {
-      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. Confirm the FastAPI server is running.`);
+      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. On free cloud hosting, the backend may be waking from sleep (cold start takes ~30–60 s) — retry shortly.`);
     }
     throw err;
   } finally {
@@ -257,7 +264,7 @@ async function postJson(path, payload, { signal, timeoutMs = REQUEST_TIMEOUT_MS,
     if (err?.name === "AbortError") throw new Error(`${label} cancelled.`);
     if (err?.name === "TimeoutError") throw new Error(`${label} timed out. Check backend status and try again.`);
     if (err instanceof TypeError) {
-      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. Confirm the FastAPI server is running.`);
+      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. On free cloud hosting, the backend may be waking from sleep (cold start takes ~30–60 s) — retry shortly.`);
     }
     throw err;
   } finally {

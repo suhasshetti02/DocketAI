@@ -18,6 +18,8 @@ _state: ContextVar[RequestState | None] = ContextVar("docket_request", default=N
 
 
 def cloud_available() -> bool:
+    if os.getenv("DOCKET_PUBLIC_DEMO", "0").strip() == "1":
+        return False
     return os.getenv("DOCKET_ALLOW_CLOUD", "").strip() == "1"
 
 
