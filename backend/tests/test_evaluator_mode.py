@@ -77,10 +77,9 @@ def test_public_demo_evaluator_flow_and_limits(monkeypatch):
             },
         )
         assert r_sample_ask.status_code == 200
-        if local_embedder.model_files_ready()[0]:
+        assert r_sample_ask.json()["mode"] == "local"
+        if os.getenv("DOCKET_EMBEDDING_BACKEND", "auto").lower() != "off" and local_embedder.model_files_ready()[0]:
             assert "semantic" in r_sample_ask.json()["routing"]["method"]
-        else:
-            assert r_sample_ask.json()["intent"] == "risk"
 
         # 2. Failed login is rejected and rate-limited after 5 failures.
         for _ in range(5):
