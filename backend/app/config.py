@@ -9,7 +9,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BACKEND_DIR / ".env", override=False)
+if os.getenv("DOCKET_DISABLE_DOTENV") != "1":
+    load_dotenv(BACKEND_DIR / ".env", override=False)
 
 # --- Locked scope (Section 2) -----------------------------------------
 # Only jurisdictions with extracted statute data should be built here.
@@ -125,8 +126,8 @@ FAISS_DIR = DATA_DIR / "faiss_indexes"
 
 # --- Models (Section 5) --------------------------------------------------
 CLAUSE_CLASSIFIER_BASE_MODEL = "nlpaueb/legal-bert-base-uncased"
-SENTENCE_EMBEDDING_MODEL = "sentence-transformers/all-mpnet-base-v2"  # TODO(human): confirm this is
-# the embedding model you actually want; the brief doesn't pin one down.
+SENTENCE_EMBEDDING_MODEL = os.getenv("DOCKET_SENTENCE_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+LOCAL_MODEL_DIR = DATA_DIR / "models" / "all-MiniLM-L6-v2"
 
 # Gemini configuration. The project remains deterministic by default; these
 # values become active only when you explicitly wire a model-backed step.
@@ -138,7 +139,10 @@ GEMINI_BASE_URL = os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googl
 
 # Embedding & hybrid retrieval configuration
 GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
-EMBEDDING_DIMENSIONS = int(os.getenv("DOCKET_EMBEDDING_DIM", "768"))
+_dim = os.getenv("DOCKET_EMBEDDING_DIM", "384")
+if not re.fullmatch(r"[0-9]{1,4}", _dim) or not 1 <= int(_dim) <= 4096:
+    raise ValueError("Invalid DOCKET_EMBEDDING_DIM")
+EMBEDDING_DIMENSIONS = int(_dim)
 EMBEDDING_BACKEND = os.getenv("DOCKET_EMBEDDING_BACKEND", "auto").lower()  # auto | gemini | local | off
 
 # Generic LLM config used by any future prompt-backed pipeline stage.

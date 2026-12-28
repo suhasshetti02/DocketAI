@@ -188,7 +188,7 @@ def test_verify_evidence_distinguishes_tiers_and_extracts_excerpt(monkeypatch):
 
     assert verify_evidence(flag, [], flag.matched_span).status == "evidence_unavailable"
 
-    direct_hit = [
+    definition_hit = [
         {
             "node_id": "india:ICA:124",
             "title": "ICA Sec. 124 — Contract of indemnity",
@@ -197,9 +197,21 @@ def test_verify_evidence_distinguishes_tiers_and_extracts_excerpt(monkeypatch):
             "retrieval_signals": {"graphRank": 1, "bm25Rank": 1, "vectorRank": None, "rrfScore": 0.036},
         }
     ]
-    v_direct = verify_evidence(flag, direct_hit, flag.matched_span)
-    assert v_direct.status == "direct_support"
-    assert v_direct.supporting_excerpt and "indemnity" in v_direct.supporting_excerpt.lower()
+    definition = verify_evidence(flag, definition_hit, flag.matched_span)
+    assert definition.status == "partial_support"  # Definition alone cannot establish unlimited exposure.
+    assert definition.supporting_excerpt and "indemnity" in definition.supporting_excerpt.lower()
+
+    records = hybrid_retriever.statute_records("india")
+    mismatch = verify_evidence(flag, [records["india:ICA:224"]], flag.matched_span, jurisdiction="india")
+    assert mismatch.status in {"contextual_reference", "insufficient_evidence"}
+    assert not mismatch.supporting_excerpt
+    uk = hybrid_retriever.statute_records("uk")["uk:UCTA:2"]
+    clause = "The supplier excludes all liability for death or personal injury caused by negligence."
+    exclusion = SimpleNamespace(title="Exclusion of liability for death or personal injury", matched_span=clause)
+    direct = verify_evidence(exclusion, [uk], clause, jurisdiction="uk")
+    assert direct.status == "direct_support" and direct.supporting_excerpt in uk["text"]
+    assert verify_evidence(exclusion, [uk], clause, jurisdiction="india").status == "evidence_unavailable"
+    assert verify_evidence(exclusion, [uk], "Unless agreed, " + clause).status != "direct_support"
 
     context_hit = [
         {

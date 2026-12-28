@@ -1,0 +1,581 @@
+[
+  {
+    "seconds": 1.08652,
+    "id": "API-01",
+    "feature": "Review",
+    "scenario": "india/nda_service",
+    "input": "01_india_nda_unfavorable.pdf",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "9 clauses, 9 findings, {'high': 6, 'medium': 0, 'low': 3, 'uncertain': 0, 'missing': 3, 'ok': 3, 'conflicts': 0}, citations=['india:DPDP:12', 'india:DPDP:5', 'india:DPDP:8', 'india:ICA:132', 'india:ICA:200', 'india:ICA:224', 'india:ICA:28', 'india:ICA:39', 'india:ICA:46', 'india:ITA:70A', 'india:ITA:72', 'india:ITA:72A', 'india:LA:7', 'india:LA:THE SCHEDULE - Article 109', 'india:SRA:4']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 1.03823,
+        "timing": "request;dur=1028.934, parse;dur=174.242, extraction;dur=24.237",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.51545,
+    "id": "API-02",
+    "feature": "Review",
+    "scenario": "india/nda_service",
+    "input": "01_india_nda_unfavorable.docx",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "9 clauses, 9 findings, {'high': 6, 'medium': 0, 'low': 3, 'uncertain': 0, 'missing': 3, 'ok': 3, 'conflicts': 0}, citations=['india:DPDP:12', 'india:DPDP:5', 'india:DPDP:8', 'india:ICA:132', 'india:ICA:200', 'india:ICA:224', 'india:ICA:28', 'india:ICA:39', 'india:ICA:46', 'india:ITA:70A', 'india:ITA:72', 'india:ITA:72A', 'india:LA:7', 'india:LA:THE SCHEDULE - Article 109', 'india:SRA:4']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.45995,
+        "timing": "request;dur=429.631, parse;dur=70.870, extraction;dur=9.558",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.32198,
+    "id": "API-03",
+    "feature": "Review",
+    "scenario": "india/nda_service",
+    "input": "01_india_nda_unfavorable.txt",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "9 clauses, 9 findings, {'high': 6, 'medium': 0, 'low': 3, 'uncertain': 0, 'missing': 3, 'ok': 3, 'conflicts': 0}, citations=['india:DPDP:12', 'india:DPDP:5', 'india:DPDP:8', 'india:ICA:132', 'india:ICA:200', 'india:ICA:224', 'india:ICA:28', 'india:ICA:39', 'india:ICA:46', 'india:ITA:70A', 'india:ITA:72', 'india:ITA:72A', 'india:LA:7', 'india:LA:THE SCHEDULE - Article 109', 'india:SRA:4']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.31794,
+        "timing": "request;dur=313.998, parse;dur=1.993, extraction;dur=0.028",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.36709,
+    "id": "API-04",
+    "feature": "Review",
+    "scenario": "india/nda_service",
+    "input": "02_india_nda_balanced.txt",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "8 clauses, 8 findings, {'high': 0, 'medium': 0, 'low': 8, 'uncertain': 0, 'missing': 3, 'ok': 8, 'conflicts': 0}, citations=['india:ACA:41', 'india:ACA:43D', 'india:ACA:47', 'india:DPDP:5', 'india:DPDP:8', 'india:DPDP:THE SCHEDULE', 'india:ICA:132', 'india:ICA:215', 'india:ICA:224', 'india:ICA:39', 'india:ICA:46', 'india:ICA:72', 'india:ITA:69A', 'india:ITA:6A', 'india:ITA:72', 'india:ITA:72A', 'india:LA:THE SCHEDULE - Article 119']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.33863,
+        "timing": "request;dur=334.513, parse;dur=1.288, extraction;dur=0.021",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.19518,
+    "id": "API-05",
+    "feature": "Review",
+    "scenario": "india/nda_service",
+    "input": "03_india_services_agreement.txt",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "6 clauses, 6 findings, {'high': 0, 'medium': 1, 'low': 5, 'uncertain': 0, 'missing': 5, 'ok': 5, 'conflicts': 0}, citations=['india:ICA:127', 'india:ICA:133', 'india:ICA:139', 'india:ICA:28', 'india:ICA:50', 'india:ITA:67C', 'india:ITA:69', 'india:ITA:7', 'india:ITA:72', 'india:LA:18', 'india:LA:THE SCHEDULE - Article 109', 'india:LA:THE SCHEDULE - Article 125', 'india:LA:THE SCHEDULE - Article 126', 'india:SRA:19', 'india:SRA:4']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.17229,
+        "timing": "request;dur=168.238, parse;dur=1.603, extraction;dur=0.020",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.6118,
+    "id": "API-06",
+    "feature": "Review",
+    "scenario": "india/rental_tenancy",
+    "input": "04_india_rental_tenancy.txt",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "8 clauses, 8 findings, {'high': 0, 'medium': 0, 'low': 7, 'uncertain': 1, 'missing': 0, 'ok': 7, 'conflicts': 0}, citations=['india:ICA:193', 'india:ICA:28', 'india:KRA:16', 'india:KRA:17', 'india:KRA:22', 'india:KRA:31', 'india:KRA:32', 'india:KRA:33', 'india:KRA:4', 'india:KRA:5', 'india:KRA:54', 'india:KRA:8', 'india:KRA:FIFTH SCHEDULE', 'india:KSA:24', 'india:KSA:67B', 'india:KSA:SCHEDULE - Article 34', 'india:KSA:SCHEDULE - Article 6', 'india:LA:4', 'india:LA:THE SCHEDULE - Article 109', 'india:LA:THE SCHEDULE - Article 119', 'india:SRA:4', 'india:TPA:106', 'india:TPA:116']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.58901,
+        "timing": "request;dur=584.418, parse;dur=1.273, extraction;dur=0.026",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 1.07178,
+    "id": "API-07",
+    "feature": "Review",
+    "scenario": "uk/nda_service",
+    "input": "05_uk_nda_service.txt",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "6 clauses, 6 findings, {'high': 0, 'medium': 0, 'low': 6, 'uncertain': 0, 'missing': 3, 'ok': 6, 'conflicts': 0}, citations=['uk:CRA:49', 'uk:CRA:65', 'uk:CRA:SCHEDULE 3', 'uk:DMCC:103', 'uk:DMCC:162', 'uk:DMCC:173', 'uk:DMCC:326', 'uk:HA1988:86', 'uk:HA2004:207', 'uk:HA2004:75', 'uk:LPCDIA:12', 'uk:PIDA:1', 'uk:SGSA:13', 'uk:UCTA:2']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 1.05348,
+        "timing": "request;dur=1049.338, parse;dur=1.025, extraction;dur=0.020",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 1.70146,
+    "id": "API-08",
+    "feature": "Review",
+    "scenario": "uk/rental_tenancy",
+    "input": "06_uk_rental_tenancy.txt",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "6 clauses, 6 findings, {'high': 3, 'medium': 0, 'low': 3, 'uncertain': 0, 'missing': 0, 'ok': 3, 'conflicts': 0}, citations=['uk:CRA:32', 'uk:CRA:74', 'uk:HA1988:116', 'uk:HA1988:21', 'uk:HA1988:4B', 'uk:HA1988:86', 'uk:HA2004:212', 'uk:HA2004:213', 'uk:HA2004:214', 'uk:LPCDIA:12', 'uk:LTA:11', 'uk:LTA:9A', 'uk:PEA:4', 'uk:RRA:1', 'uk:RRA:8']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 1.68336,
+        "timing": "request;dur=1678.720, parse;dur=1.033, extraction;dur=0.018",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.10132,
+    "id": "API-09",
+    "feature": "Review",
+    "scenario": "india/nda_service",
+    "input": "07_india_missing_clauses.txt",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "3 clauses, 3 findings, {'high': 0, 'medium': 2, 'low': 1, 'uncertain': 0, 'missing': 8, 'ok': 1, 'conflicts': 0}, citations=['india:ICA:27', 'india:ICA:28', 'india:ITA:72', 'india:ITA:72A', 'india:ITA:74', 'india:LA:THE SCHEDULE - Article 109', 'india:LA:THE SCHEDULE - Article 82', 'india:LA:THE SCHEDULE - Article 83', 'india:SRA:4']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.09657,
+        "timing": "request;dur=88.689, parse;dur=0.675, extraction;dur=0.015",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.31664,
+    "id": "API-10",
+    "feature": "Review",
+    "scenario": "india/nda_service",
+    "input": "08_india_present_inadequate.txt",
+    "expected": "Deterministic report with scoped citations",
+    "actual": "7 clauses, 7 findings, {'high': 2, 'medium': 2, 'low': 3, 'uncertain': 0, 'missing': 4, 'ok': 3, 'conflicts': 0}, citations=['india:ICA:130', 'india:ICA:21', 'india:ICA:224', 'india:ICA:27', 'india:ICA:54', 'india:ICA:73', 'india:ITA:66F', 'india:ITA:72', 'india:ITA:72A', 'india:LA:18', 'india:LA:THE SCHEDULE - Article 109', 'india:LA:THE SCHEDULE - Article 115', 'india:LA:THE SCHEDULE - Article 119', 'india:LA:THE SCHEDULE - Article 123', 'india:LA:THE SCHEDULE - Article 36', 'india:SRA:16', 'india:SRA:23', 'india:SRA:4']",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.31254,
+        "timing": "request;dur=306.906, parse;dur=0.975, extraction;dur=0.020",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.00313,
+    "id": "API-11",
+    "feature": "Review",
+    "scenario": "Format equivalence",
+    "input": "01 PDF/DOCX/TXT",
+    "expected": "Identical counts",
+    "actual": "True",
+    "status": "PASS",
+    "requests": []
+  },
+  {
+    "seconds": 0.11206,
+    "id": "API-12",
+    "feature": "Ingestion",
+    "scenario": "EMPTY_DOCUMENT",
+    "input": "09_empty_whitespace.txt",
+    "expected": "HTTP 400 with matching code",
+    "actual": "400 EMPTY_DOCUMENT",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.01391,
+        "timing": "request;dur=9.932, parse;dur=0.692, extraction;dur=0.018",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.02157,
+    "id": "API-13",
+    "feature": "Ingestion",
+    "scenario": "CORRUPTED_DOCUMENT",
+    "input": "10_corrupted_invalid.pdf",
+    "expected": "HTTP 400 with matching code",
+    "actual": "400 CORRUPTED_DOCUMENT",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.00769,
+        "timing": "request;dur=4.128, parse;dur=2.021, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.03349,
+    "id": "API-14",
+    "feature": "Ingestion",
+    "scenario": "SCANNED_DOCUMENT",
+    "input": "11_scanned_image_only.pdf",
+    "expected": "HTTP 400 with matching code",
+    "actual": "400 SCANNED_DOCUMENT",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.00743,
+        "timing": "request;dur=3.822, parse;dur=1.058, extraction;dur=0.735",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.02753,
+    "id": "API-15",
+    "feature": "Ingestion",
+    "scenario": "UNSUPPORTED_FILE_TYPE",
+    "input": "12_unsupported_extension.csv",
+    "expected": "HTTP 400 with matching code",
+    "actual": "400 UNSUPPORTED_FILE_TYPE",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.0064,
+        "timing": "request;dur=3.046, parse;dur=0.477, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.08791,
+    "id": "API-16",
+    "feature": "Ingestion",
+    "scenario": "ENCRYPTED_DOCUMENT",
+    "input": "protected.pdf",
+    "expected": "HTTP 400 with matching code",
+    "actual": "400 ENCRYPTED_DOCUMENT",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.08516,
+        "timing": "request;dur=81.814, parse;dur=74.642, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.6823,
+    "id": "API-17",
+    "feature": "Ingestion",
+    "scenario": "FILE_TOO_LARGE",
+    "input": "oversized.txt",
+    "expected": "HTTP 400 with matching code",
+    "actual": "400 FILE_TOO_LARGE",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.67919,
+        "timing": "request;dur=662.734, parse;dur=0.000, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.01357,
+    "id": "API-18",
+    "feature": "Ingestion",
+    "scenario": "CORRUPTED_DOCUMENT",
+    "input": "incorrect.pdf",
+    "expected": "HTTP 400 with matching code",
+    "actual": "400 CORRUPTED_DOCUMENT",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.00764,
+        "timing": "request;dur=3.324, parse;dur=0.722, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.69604,
+    "id": "API-19",
+    "feature": "Draft",
+    "scenario": "india/nda_service",
+    "input": "Synthetic interview answers",
+    "expected": "Correct values and scoped analysis",
+    "actual": "200",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/draft",
+        "status": 200,
+        "seconds": 0.67892,
+        "timing": "request;dur=656.757, parse;dur=0.000, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.91265,
+    "id": "API-20",
+    "feature": "Draft",
+    "scenario": "india/rental_tenancy",
+    "input": "Synthetic interview answers",
+    "expected": "Correct values and scoped analysis",
+    "actual": "200",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/draft",
+        "status": 200,
+        "seconds": 0.9054,
+        "timing": "request;dur=899.113, parse;dur=0.000, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 1.08431,
+    "id": "API-21",
+    "feature": "Draft",
+    "scenario": "uk/nda_service",
+    "input": "Synthetic interview answers",
+    "expected": "Correct values and scoped analysis",
+    "actual": "200",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/draft",
+        "status": 200,
+        "seconds": 1.07871,
+        "timing": "request;dur=1061.945, parse;dur=0.000, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 3.14948,
+    "id": "API-22",
+    "feature": "Draft",
+    "scenario": "uk/rental_tenancy",
+    "input": "Synthetic interview answers",
+    "expected": "Correct values and scoped analysis",
+    "actual": "200",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/draft",
+        "status": 200,
+        "seconds": 3.10841,
+        "timing": "request;dur=3101.206, parse;dur=0.000, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.00875,
+    "id": "API-23",
+    "feature": "Scope",
+    "scenario": "Unsupported runtime",
+    "input": "us/rental_tenancy",
+    "expected": "HTTP 400",
+    "actual": "400",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.00553,
+        "timing": "request;dur=1.972, parse;dur=0.000, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.00883,
+    "id": "API-24",
+    "feature": "Scope",
+    "scenario": "Unsupported runtime",
+    "input": "france/nda_service",
+    "expected": "HTTP 400",
+    "actual": "400",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.00539,
+        "timing": "request;dur=1.833, parse;dur=0.000, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.0118,
+    "id": "API-25",
+    "feature": "Scope",
+    "scenario": "Unsupported runtime",
+    "input": "us/nda_service",
+    "expected": "HTTP 400",
+    "actual": "400",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 400,
+        "seconds": 0.00775,
+        "timing": "request;dur=1.880, parse;dur=0.000, extraction;dur=0.000",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 2.54345,
+    "id": "API-26",
+    "feature": "Reliability",
+    "scenario": "Concurrent mixed jurisdictions",
+    "input": "Four simultaneous uploads",
+    "expected": "Independent reports",
+    "actual": "[200, 200, 200, 200]",
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 2.07591,
+        "timing": "request;dur=2061.312, parse;dur=30.740, extraction;dur=0.023",
+        "attempts": "0"
+      },
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 2.15109,
+        "timing": "request;dur=2130.707, parse;dur=24.876, extraction;dur=0.020",
+        "attempts": "0"
+      },
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 2.25995,
+        "timing": "request;dur=2239.373, parse;dur=6.641, extraction;dur=8.175",
+        "attempts": "0"
+      },
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 2.30201,
+        "timing": "request;dur=2294.714, parse;dur=13.651, extraction;dur=0.021",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.04466,
+    "id": "API-27",
+    "feature": "Ingestion",
+    "scenario": "Text variation",
+    "input": "unicode.txt",
+    "expected": "Analyzed with nonzero clauses",
+    "actual": {
+      "status": 200,
+      "clauses": 1,
+      "attempts": "0",
+      "timing": "request;dur=36.797, parse;dur=0.572, extraction;dur=0.005"
+    },
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.04065,
+        "timing": "request;dur=36.797, parse;dur=0.572, extraction;dur=0.005",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 0.0429,
+    "id": "API-28",
+    "feature": "Ingestion",
+    "scenario": "Text variation",
+    "input": "nested.txt",
+    "expected": "Analyzed with nonzero clauses",
+    "actual": {
+      "status": 200,
+      "clauses": 1,
+      "attempts": "0",
+      "timing": "request;dur=35.773, parse;dur=0.631, extraction;dur=0.014"
+    },
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 0.03935,
+        "timing": "request;dur=35.773, parse;dur=0.631, extraction;dur=0.014",
+        "attempts": "0"
+      }
+    ]
+  },
+  {
+    "seconds": 12.0913,
+    "id": "API-29",
+    "feature": "Ingestion",
+    "scenario": "Text variation",
+    "input": "long.txt",
+    "expected": "Analyzed with nonzero clauses",
+    "actual": {
+      "status": 200,
+      "clauses": 1500,
+      "attempts": "0",
+      "timing": "request;dur=11329.079, parse;dur=100.264, extraction;dur=0.135"
+    },
+    "status": "PASS",
+    "requests": [
+      {
+        "route": "/api/check",
+        "status": 200,
+        "seconds": 11.5152,
+        "timing": "request;dur=11329.079, parse;dur=100.264, extraction;dur=0.135",
+        "attempts": "0"
+      }
+    ]
+  }
+]

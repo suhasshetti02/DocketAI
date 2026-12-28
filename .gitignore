@@ -5,12 +5,16 @@ Report.zip
 Report_Source.zip
 Format for Internship report.docx
 internship_report/
-final_validation/
+/final_validation/*
+!/final_validation/run_demo_api_audit.py
+!/final_validation/run_demo_browser_audit.cjs
+!/final_validation/run_sprint.py
 
 # Exclude all Markdown files except root README, docs/, and eval results
 *.md
 !/README.md
 !/docs/*.md
+!/docs/v2/sprint-01/*.md
 !/backend/eval/results/*.md
 
 # Environment secrets
@@ -44,3 +48,27 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+.venv-*/
+*.gpickle
+*.pickle
+*.pkl
+*.pem
+*.key
+*.pfx
+*.p12
+*.docx
+*.pdf
+*.zip
+!demo_contracts/*.pdf
+!demo_contracts/*.docx
+coverage/
+playwright-report/
+test-results/
+uploads/
+exports/
+private/
+.envrc
+*.prof
+*.pstats
+*.trace
+/backend/eval/results/*/

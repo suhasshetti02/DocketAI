@@ -8,8 +8,9 @@ import re
 from starlette.concurrency import run_in_threadpool
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.api.routes_ask import remember
 from app.api.report_serializer import serialize_report
 from app.config import (
     canonical_domain,
@@ -24,10 +25,10 @@ from app.pipeline import run_pipeline
 router = APIRouter()
 
 
-class DraftRequest(BaseModel):
+class DraftRequest(BaseModel, extra="forbid", str_max_length=2000):
     jurisdiction: str
     domain: str
-    answers: dict
+    answers: dict = Field(max_length=24)
     party_role: str = "neutral"
 
 
@@ -101,7 +102,7 @@ async def draft_contract(req: DraftRequest):
     try:
         normalized_role = canonical_party_role(req.party_role, domain)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"INVALID_PARTY_ROLE: {exc}") from exc
+        raise HTTPException(status_code=400, detail="INVALID_PARTY_ROLE") from exc
 
     try:
         answers = _validate_answers(domain, req.answers)
@@ -121,7 +122,7 @@ async def draft_contract(req: DraftRequest):
             detail=f"CORPUS_UNAVAILABLE: Statutory knowledge base is not configured for {jurisdiction}/{domain}.",
         ) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Invalid contract input.") from exc
 
-    report = serialize_report(result, jurisdiction, domain)
+    report = remember(serialize_report(result, jurisdiction, domain))
     return {"draftText": draft_text, "report": report}

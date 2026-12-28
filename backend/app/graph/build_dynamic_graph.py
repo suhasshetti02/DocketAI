@@ -1,10 +1,10 @@
 """
 Phase B — dynamic per-contract knowledge graph, built at runtime (Section 4).
-Prefers inspectable JSON node-link graphs ({jurisdiction}.graph.json) and
-falls back safely to legacy {jurisdiction}.gpickle when JSON is absent.
+Requires inspectable JSON node-link graphs ({jurisdiction}.graph.json).
 """
 import json
-import pickle
+from collections import deque
+from itertools import islice
 import re
 
 import networkx as nx
@@ -27,16 +27,10 @@ def _slug(val: str) -> str:
 
 
 def load_static_subgraph(jurisdiction: str) -> nx.MultiDiGraph:
-    json_path = GRAPHS_DIR / f"{jurisdiction}.graph.json"
-    pickle_path = GRAPHS_DIR / f"{jurisdiction}.gpickle"
-
-    if json_path.exists():
-        path = json_path
-        fmt = "json"
-    elif pickle_path.exists():
-        path = pickle_path
-        fmt = "pickle"
-    else:
+    path = GRAPHS_DIR / f"{jurisdiction}.graph.json"
+    if not path.exists():
+        if (GRAPHS_DIR / f"{jurisdiction}.gpickle").exists():
+            raise InvalidStaticGraphError("Legacy graph disabled. Rebuild reviewed JSON offline.")
         raise FileNotFoundError(
             f"No static graph for jurisdiction={jurisdiction}. "
             "Run scripts/build_static_graphs.py first (and complete the "
@@ -44,25 +38,20 @@ def load_static_subgraph(jurisdiction: str) -> nx.MultiDiGraph:
         )
 
     mtime_ns = path.stat().st_mtime_ns
-    cache_key = (str(GRAPHS_DIR.resolve()), jurisdiction, fmt)
+    cache_key = (str(GRAPHS_DIR.resolve()), jurisdiction, "json")
     cached = _STATIC_GRAPH_CACHE.get(cache_key)
     if cached is not None and cached[0] == mtime_ns:
         return cached[1].copy()
 
     try:
-        if fmt == "json":
-            with path.open("r", encoding="utf-8") as f:
-                payload = json.load(f)
-            loaded = nx.node_link_graph(payload, directed=True, multigraph=True)
-        else:
-            with path.open("rb") as f:
-                loaded = pickle.load(f)
+        with path.open("r", encoding="utf-8") as f:
+            payload = json.load(f)
+        loaded = nx.node_link_graph(payload, directed=True, multigraph=True)
     except (
         json.JSONDecodeError,
         KeyError,
         TypeError,
         ValueError,
-        pickle.PickleError,
         EOFError,
         AttributeError,
         ImportError,
@@ -184,6 +173,84 @@ def extract_dynamic_edges(
     return edges
 
 
+_CLAUSE_NUMBER = re.compile(r"^(?:(?:clause|article|paragraph)\s+)?(\d+(?:\.\d+)*(?:\(\w+\))*)(?=[.)\s]|$)", re.I)
+_LINKS = {"REFERENCES", "DEPENDS_ON", "SUBJECT_TO", "EXCEPTION_TO", "LIMITS", "SURVIVES"}
+
+
+def related_clauses(graph, index, hops=3, limit=16):
+    """Shortest outgoing paths through explicit clause links, never via common hubs."""
+    start = f"clause:{index}"
+    if start not in graph:
+        return {}
+    seen = {start}
+    queue = deque([(start, [])])
+    paths = {}
+    while queue and len(paths) < min(32, limit):
+        source, path = queue.popleft()
+        if len(path) >= min(4, hops):
+            continue
+        for _, target, edge in islice(graph.out_edges(source, data=True), 64):
+            if edge["type"] not in _LINKS or not target.startswith("clause:") or target in seen:
+                continue
+            seen.add(target)
+            steps = path + [(edge["type"], target)]
+            paths[int(target.split(":")[1])] = steps
+            queue.append((target, steps))
+            if len(paths) >= min(32, limit):
+                break
+    return paths
+
+
+def _contract_links(graph, clauses, semantics):
+    graph.add_node("contract", type="Contract", attrs={"title": "Current contract"})
+    numbers = {}
+    for c in clauses:
+        match = _CLAUSE_NUMBER.match(c.text) or _CLAUSE_NUMBER.match(c.heading or "")
+        if match:
+            key = match[1].lower()
+            numbers[key] = c.index if key not in numbers else None
+    for c, sem in zip(clauses, semantics):
+        src = f"clause:{c.index}"
+        graph.add_edge("contract", src, type="CONTAINS", origin="explicit", clause_index=c.index)
+        for ref in dict.fromkeys(sem.cross_references):
+            match = _CLAUSE_NUMBER.match(ref)
+            idx = numbers.get(match[1].lower()) if match else None
+            if idx is None or idx == c.index or ref not in c.text:
+                continue
+            prefix = c.text[:c.text.index(ref)].lower().rstrip()
+            kind = "REFERENCES"
+            for phrase, relation in (("subject to", "SUBJECT_TO"), ("except for", "EXCEPTION_TO"),
+                                     ("notwithstanding", "EXCEPTION_TO"), ("unless", "EXCEPTION_TO"),
+                                     ("except", "EXCEPTION_TO"), ("depends on", "DEPENDS_ON"),
+                                     ("only if", "DEPENDS_ON"), ("limits", "LIMITS"), ("survives", "SURVIVES")):
+                if prefix.endswith(phrase):
+                    kind = relation
+                    break
+            graph.add_edge(src, f"clause:{idx}", type=kind, origin="explicit",
+                           clause_index=c.index, reason=ref)
+        facts = [
+            ("Amount", "HAS_AMOUNT", [a.get("text") for a in sem.amounts]),
+            ("Deadline", "HAS_DEADLINE", sem.deadlines),
+            ("Condition", "SUBJECT_TO", sem.conditions),
+            ("Exception", "EXCEPTION_TO", sem.exceptions),
+            ("DefinedTerm", "DEFINES", sem.defined_terms),
+        ]
+        for entity, rel, values in facts:
+            for n, value in enumerate(dict.fromkeys(values)):
+                if not value or value not in c.text:
+                    continue
+                node = f"{entity}:{c.index}:{n}"
+                graph.add_node(node, type=entity, attrs={"title": value, "clause_index": c.index})
+                u, v = (node, src) if entity == "Exception" else (src, node)
+                graph.add_edge(u, v, type=rel, origin="explicit", clause_index=c.index, reason=value)
+        for match in re.finditer(r"\bsurvives?\s+(?:the\s+)?(?:termination|expiry|expiration)\b", c.text, re.I):
+            if re.search(r"\b(?:not|never)\s*$", c.text[:match.start()], re.I):
+                continue
+            graph.add_node("event:end", type="Event", attrs={"title": "Contract end"})
+            graph.add_edge(src, "event:end", type="SURVIVES", origin="explicit",
+                           clause_index=c.index, reason=match[0])
+
+
 def build_contract_knowledge_graph(
     graph: nx.MultiDiGraph,
     classified_clauses: list,
@@ -192,6 +259,7 @@ def build_contract_knowledge_graph(
     flags: list[dict],
 ) -> nx.MultiDiGraph:
     """Materialize Party, Obligation, ContractParameter, DISADVANTAGES, and validated INVOKES edges."""
+    _contract_links(graph, classified_clauses, semantics_list)
     for sem in semantics_list:
         clause_id = f"clause:{sem.clause_index}"
         for i, ob in enumerate(getattr(sem, "obligations", []) or []):
@@ -211,7 +279,14 @@ def build_contract_knowledge_graph(
                     "is_mutual": ob.is_mutual,
                 },
             )
-            graph.add_edge(clause_id, ob_id, type="OBLIGATES", jurisdiction="")
+            kind = {"permitted": "PERMITS", "prohibited": "PROHIBITS"}.get(ob.modality, "OBLIGATES")
+            graph.add_edge(clause_id, ob_id, type=kind, clause_index=sem.clause_index,
+                           origin="inferred", reason=ob.quote_span or ob.action)
+            if ob.beneficiary and ob.beneficiary != "unknown":
+                recipient = f"party:{_slug(ob.beneficiary)}"
+                graph.add_node(recipient, type="Party", attrs={"title": ob.beneficiary.replace("_", " ").title()})
+                graph.add_edge(ob_id, recipient, type="BENEFITS", clause_index=sem.clause_index,
+                               reason=ob.quote_span or ob.action, origin="inferred")
             if ob.actor and ob.actor != "unknown":
                 party_id = f"party:{_slug(ob.actor)}"
                 if party_id not in graph:
@@ -222,7 +297,8 @@ def build_contract_knowledge_graph(
                         jurisdiction="",
                         attrs={"title": ob.actor.replace("_", " ").title()},
                     )
-                graph.add_edge(ob_id, party_id, type="OBLIGATES", jurisdiction="", role="actor")
+                graph.add_edge(ob_id, party_id, type=kind, clause_index=sem.clause_index, role="actor",
+                               reason=ob.quote_span or ob.action, origin="inferred")
 
         param_pairs = [
             ("notice_days", sem.notice_days),
@@ -246,14 +322,29 @@ def build_contract_knowledge_graph(
                             "value": p_val,
                         },
                     )
-                graph.add_edge(clause_id, param_id, type="HAS_PARAMETER", jurisdiction="")
+                graph.add_edge(clause_id, param_id, type="HAS_PARAMETER", jurisdiction="", reason=p_name)
+                if p_name == "liability_cap" and p_val == "capped" and sem.liability_cap_text:
+                    graph.add_edge(param_id, clause_id, type="LIMITS", origin="inferred",
+                                   clause_index=sem.clause_index, reason=sem.liability_cap_text)
 
     invokes_edges: list[GraphEdge] = []
     seen_invokes: set[tuple[str, str]] = set()
-    for f in flags:
+    for num, f in enumerate(flags):
         clause_id = f"clause:{f['clause_index']}"
-        sev = f.get("severity")
+        sev = f.get("base_severity", f.get("severity"))
         if sev in {"high", "medium"}:
+            risk = f"risk:{num}"
+            graph.add_node(risk, type="RiskFinding", attrs={"title": f["title"], "severity": sev,
+                                                           "clause_index": f["clause_index"]})
+            graph.add_edge(clause_id, risk, type="HAS_RISK", origin="inferred",
+                           reason=f["title"], clause_index=f["clause_index"])
+            hit = f.get("citation") or {}
+            excerpt = f.get("supporting_excerpt")
+            if (hit.get("node_id") in graph and hit.get("jurisdiction") == jurisdiction
+                    and f.get("evidence_status") in {"partial_support", "direct_support"}
+                    and excerpt and excerpt in hit.get("text", "")):
+                graph.add_edge(risk, hit["node_id"], type="SUPPORTED_BY", origin="inferred",
+                               reason=f["evidence_status"] + " · " + excerpt, clause_index=f["clause_index"])
             disadv = f.get("disadvantaged_party")
             if disadv and disadv not in {"neither party", "uncertain"}:
                 party_id = f"party:{_slug(disadv)}"
@@ -312,7 +403,7 @@ def commit_conflict_edges(graph: nx.MultiDiGraph, conflicts: list) -> nx.MultiDi
 
 def export_contract_graph_payload(graph: nx.MultiDiGraph) -> dict:
     """Export only the contract's dynamic subgraph + connected StatuteSection & AMENDED_BY nodes."""
-    dynamic_types = {"Clause", "Party", "Obligation", "ContractParameter", "LifecycleStage", "ClauseType"}
+    dynamic_types = {"Contract", "Amount", "Deadline", "Condition", "Exception", "Event", "DefinedTerm", "RiskFinding", "Clause", "Party", "Obligation", "ContractParameter", "LifecycleStage", "ClauseType"}
     keep_nodes: set[str] = set()
 
     for nid, data in graph.nodes(data=True):
@@ -352,7 +443,7 @@ def export_contract_graph_payload(graph: nx.MultiDiGraph) -> dict:
                 "attrs": {
                     k: v
                     for k, v in attrs.items()
-                    if k in {"act_short", "section_id", "severity", "action", "modality", "name", "value", "lifecycle_stage", "clause_type"}
+                    if k in {"clause_index", "act_short", "section_id", "severity", "actor", "beneficiary", "action", "modality", "name", "value", "lifecycle_stage", "clause_type"}
                 },
             }
         )
@@ -366,14 +457,17 @@ def export_contract_graph_payload(graph: nx.MultiDiGraph) -> dict:
                 "target": dst,
                 "type": edata.get("type", "RELATED"),
                 "jurisdiction": edata.get("jurisdiction") or "",
-                "reason": edata.get("reason") or "",
+                "origin": edata.get("origin", "inferred"),
+                "clauseIndex": edata.get("clause_index", int(src[7:]) if src.startswith("clause:") else None),
+                "reason": edata.get("reason") or edata.get("title") or edata.get("evidence_status")
+                          or edata.get("type", "").replace("_", " ").lower() + " rule",
             }
             for meta_key in ("conflict_id", "conflict_type", "severity", "title", "value_a", "value_b"):
                 if meta_key in edata and edata[meta_key] is not None:
                     edge_obj[meta_key] = edata[meta_key]
             edges_out.append(edge_obj)
 
-    return {"nodes": nodes_out, "edges": edges_out}
+    return {"nodes": nodes_out, "edges": edges_out, "comparisonCounts": dict(graph.graph.get("comparisonCounts", {}))}
 
 
 def commit_edges(graph: nx.MultiDiGraph, edges: list[GraphEdge], expected_jurisdiction: str | None = None) -> nx.MultiDiGraph:

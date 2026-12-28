@@ -9,6 +9,7 @@ import asyncio
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -16,16 +17,91 @@ from pydantic import BaseModel, Field
 from app.classification.clause_classifier import ClassifiedClause
 from app.llm.gemini_client import agenerate_json, is_gemini_enabled
 
-_CHUNK_SPLIT_RE = re.compile(r"[.;\n]+|\s*,\s*(?:but|however|provided that)\s+", re.IGNORECASE)
+_CHUNK_SPLIT_RE = re.compile(
+    r"\.(?=\s|$)|;|\s*,\s*(?:but|however|provided that)\s+|"
+    r"\s+(?:and|but)\s+(?=(?:(?:the )?[\w -]{1,30} )?(?:shall|may|must|will|cannot)\b)", re.I
+)
 _NEGATION_RE = re.compile(
     r"\b(?:shall not|will not|may not|must not|cannot|can not|not permitted to|"
     r"prohibited from|never|no right to|without the right to|excluding|except for|"
-    r"notwithstanding any|neither party excludes|neither party shall be liable for)\b",
+    r"does not|is not|are not|need not|must never|imposes?\s+no\s+restriction|"
+    r"has\s+no\s+obligation\s+to|is\s+not\s+required\s+to|are\s+not\s+required\s+to|"
+    r"neither\s+(?:party|side)|no\s+party|none\s+of\s+the\s+parties|"
+    r"shall\s+have\s+no\s+liability|neither\s+party\s+excludes|neither\s+party\s+shall\s+be\s+liable)\b",
+    re.IGNORECASE,
+)
+_NEGATED_SUBJECT_RE = re.compile(
+    r"\b(?:neither\s+(?:party|side)|no\s+party|none\s+of\s+the\s+parties|"
+    r"neither\s+(?:the\s+)?[a-z]+(?:\s+party)?\s+nor\s+(?:the\s+)?[a-z]+(?:\s+party)?)\b",
+    re.IGNORECASE,
+)
+_LIABILITY_EXCLUSION_RE = re.compile(
+    r"\b(?:shall\s+have\s+no\s+liability|have\s+no\s+liability|has\s+no\s+liability|"
+    r"not\s+(?:be\s+)?liable|no\s+liability\s+(?:whatsoever|for|to)|"
+    r"excludes?\s+(?:all\s+)?liability|disclaims?\s+(?:all\s+)?liability|"
+    r"neither\s+party\s+(?:shall|will|may)\s+be\s+liable|"
+    r"no\s+party\s+(?:shall|will|may)\s+be\s+liable)\b",
+    re.IGNORECASE,
+)
+_NOT_REQUIRED_RE = re.compile(
+    r"\b(?:is\s+not\s+required\s+to|are\s+not\s+required\s+to|need\s+not|"
+    r"has\s+no\s+obligation\s+to|imposes?\s+no\s+restriction)\b",
+    re.IGNORECASE,
+)
+_UNRESOLVED_PLACEHOLDER_RE = re.compile(
+    r"\[[^\]]*(?:reference|confirm|insert|tbd|amount|cap|clause|specify)[^\]]*\]|\bTBD\b",
+    re.IGNORECASE,
+)
+_EXPLICIT_CAP_REF_RE = re.compile(
+    r"\b(?:subject\s+to|within|capped\s+under)\s+(?:the\s+)?(?:aggregate\s+)?(?:liability\s+)?cap"
+    r"\s+(?:set\s+out\s+)?in\s+(?:clause|section|article)\s+\d+(?:\.\d+)*\b",
+    re.IGNORECASE,
+)
+_EXPLICIT_CAP_AMOUNT_RE = re.compile(
+    r"\b(?:capped\s+at|shall\s+not\s+exceed|limited\s+to|maximum\s+aggregate\s+liability\s+(?:of|is))\s+"
+    r"(?:INR|Rs\.?|GBP|USD|EUR|₹|£|\$|€|the\s+total\s+fees|\d)",
+    re.IGNORECASE,
+)
+_VAGUE_CAP_REF_RE = re.compile(
+    r"\b(?:agreed\s+(?:aggregate\s+)?(?:liability\s+)?cap|applicable\s+(?:liability\s+)?cap|existing\s+cap)\b",
     re.IGNORECASE,
 )
 
-_NOTICE_DAYS_RE = re.compile(r"\b(\d{1,3})\s*(?:\(\d{1,3}\)\s*)?(?:calendar\s+|business\s+)?days?(?:\s+prior)?(?:\s+written)?\s+notice\b", re.IGNORECASE)
-_PAYMENT_DAYS_RE = re.compile(r"\bwithin\s+(\d{1,3})\s*(?:\(\d{1,3}\)\s*)?days?\b", re.IGNORECASE)
+
+def classify_liability_cap_status(text: str) -> Literal[
+    "explicit_unlimited",
+    "explicit_capped",
+    "referenced_cap",
+    "unresolved_placeholder",
+    "unresolved_cap_reference",
+    "insufficient_information",
+]:
+    """
+    Distinguish concrete liability limits from unresolved placeholders or vague
+    references so risk scoring, conflict detection, and PDFs stay consistent.
+    """
+    s = text or ""
+    low = s.lower()
+    if _UNRESOLVED_PLACEHOLDER_RE.search(s):
+        return "unresolved_placeholder"
+    if _EXPLICIT_CAP_AMOUNT_RE.search(s):
+        return "explicit_capped"
+    if _EXPLICIT_CAP_REF_RE.search(s) or re.search(
+        r"\bsubject\s+to\s+the\s+aggregate\s+liability\s+cap\s+set\s+out\s+in\s+the\s+limitation\s+of\s+liability\s+clause\b",
+        low,
+    ):
+        return "referenced_cap"
+    if _VAGUE_CAP_REF_RE.search(s):
+        return "unresolved_cap_reference"
+    if _find_affirmative_chunk(
+        s,
+        ("unlimited liability", "liability of the receiving party is unlimited", "is unlimited", "unlimited indemnity", "without limit", "without any limit"),
+    ):
+        return "explicit_unlimited"
+    return "insufficient_information"
+
+_NOTICE_DAYS_RE = re.compile(r"\b(\d{1,3})\s*(?:\(\d{1,3}\)\s*)?(?:calendar\s+|business\s+)?days?['’]?(?:\s+prior)?(?:\s+written)?\s+notice\b", re.IGNORECASE)
+_PAYMENT_DAYS_RE = re.compile(r"\bwithin\s+(\d{1,3})\s*(?:\(\d{1,3}\)\s*)?(?:business\s+|calendar\s+)?days?\b", re.IGNORECASE)
 _TERM_MONTHS_RE = re.compile(r"\b(\d{1,3})\s*(?:\(\d{1,3}\)\s*)?months?\b", re.IGNORECASE)
 _DEPOSIT_RE = re.compile(r"(?:INR|Rs\.?|GBP|£|\$|USD)\s*[\d,]+(?:\.\d{1,2})?", re.IGNORECASE)
 _RESTRAINT_MONTHS_RE = re.compile(
@@ -49,14 +125,22 @@ class ExtractedObligation(BaseModel):
     actor: str = "unknown"
     beneficiary: str = "unknown"
     action: str
-    modality: Literal["mandatory", "permitted", "prohibited", "conditional"] = "mandatory"
+    object: str = "unknown"
+    modality: Literal["mandatory", "permitted", "prohibited", "conditional", "liability_exclusion"] = "mandatory"
     is_negated: bool = False
     is_mutual: bool = False
+    comparison_op: Literal["==", "<=", ">=", "<", ">", "none"] = "none"
+    currency: str | None = None
+    unit: str | None = None
+    triggering_event: str | None = None
+    condition_text: str | None = None
+    exception_text: str | None = None
     quote_span: str | None = None
 
 
 class ClauseSemantics(BaseModel):
     clause_index: int
+    section_label: str | None = None
     clause_types: list[str] = Field(default_factory=list)
     obligations: list[ExtractedObligation] = Field(default_factory=list)
     liability_cap: Literal["capped", "uncapped", "excluded_all", "not_applicable"] = "not_applicable"
@@ -72,11 +156,43 @@ class ClauseSemantics(BaseModel):
     term_months: int | None = None
     deposit_amount_text: str | None = None
     post_termination_restraint_months: int | None = None
+    amounts: list[dict[str, str]] = Field(default_factory=list)
+    deadlines: list[str] = Field(default_factory=list)
+    durations: list[str] = Field(default_factory=list)
+    conditions: list[str] = Field(default_factory=list)
+    exceptions: list[str] = Field(default_factory=list)
+    overrides: list[str] = Field(default_factory=list)
+    cross_references: list[str] = Field(default_factory=list)
+    defined_terms: list[str] = Field(default_factory=list)
     statutory_references: list[str] = Field(default_factory=list)
     extraction_method: Literal["gemini_structured", "deterministic_nlp"] = "deterministic_nlp"
 
 
-def _infer_actor(chunk_low: str) -> tuple[str, str, bool]:
+_MODAL = re.compile(
+    r"\b(?:(?:shall|must|may|will)(?:\s+not)?|cannot|can not|need\s+not|"
+    r"is\s+not\s+required\s+to|are\s+not\s+required\s+to|has\s+no\s+obligation\s+to|"
+    r"is\s+prohibited\s+from|is\s+not\s+permitted\s+to|"
+    r"is\s+limited\s+to|are\s+limited\s+to|obligations?\s+include)\b",
+    re.I,
+)
+_CONDITION = re.compile(r"\b(?:subject to|provided that|only if|if|when)\s+(?:[^,.;\n]|\.(?=\d))+", re.I)
+_EXCEPTION = re.compile(r"\b(?:unless|except(?: for)?|notwithstanding)\s+(?:[^,.;\n]|\.(?=\d))+", re.I)
+_MONEY = re.compile(r"(?<!\w)(INR|Rs\.?|GBP|USD|EUR|₹|£|\$|€)\s*(\d+(?:,\d+)*(?:\.\d+)?)", re.I)
+_PERIOD = r"\d+\s+(?:(?:calendar|business)\s+)?(?:days?|weeks?|months?|years?)\b"
+_DEADLINE = re.compile(r"\b(?:within\s+" + _PERIOD + r"|(?:on or before|by)\s+(?:\d{4}-\d\d-\d\d|\d{1,2}\s+[a-z]+\s+\d{4}))", re.I)
+_DURATION = re.compile(r"\b(?:for|period of|term of)\s+" + _PERIOD, re.I)
+_CROSS_REF = re.compile(r"\b(?:clause|article|paragraph|schedule|subclause|section)\s+\d+(?:\.\d+)*(?:\(\w+\))*", re.I)
+_OVERRIDE_CUE = re.compile(
+    r"\b(?:notwithstanding\s+(?:clause|section|article|paragraph|schedule)?\s*\w+|"
+    r"supersedes?\s+(?:clause|section|article|schedule)\s+\d+(?:\.\d+)*|"
+    r"prevails?\s+over|in\s+the\s+event\s+of\s+(?:any\s+)?conflict[^.;\n]{0,80}?prevails?|"
+    r"subject\s+to\s+(?:clause|section)\s+\d+(?:\.\d+)*)\b",
+    re.I,
+)
+_DEFINED = re.compile(r'["“‘]([^”"’\n]{1,80})["”’]\s+(?:means|shall mean|refers to|is defined as)\b', re.I)
+
+
+def _role_pair(chunk_low: str) -> tuple[str, str, bool]:
     if any(t in chunk_low for t in ("both parties", "each party", "neither party", "mutual")):
         return "both_parties", "both_parties", True
     if "disclosing party" in chunk_low:
@@ -88,7 +204,7 @@ def _infer_actor(chunk_low: str) -> tuple[str, str, bool]:
         return "receiving_party", "disclosing_party", False
     if "client" in chunk_low:
         return "client", "service_provider", False
-    if any(t in chunk_low for t in ("service provider", "supplier", "vendor", "contractor")):
+    if any(t in chunk_low for t in ("service provider", "supplier", "vendor", "contractor")) or re.search(r"\bprovider(?:'s|’s)?\b", chunk_low):
         return "service_provider", "client", False
     if "landlord" in chunk_low:
         if chunk_low.find("tenant") != -1 and chunk_low.find("tenant") < chunk_low.find("landlord"):
@@ -97,6 +213,32 @@ def _infer_actor(chunk_low: str) -> tuple[str, str, bool]:
     if "tenant" in chunk_low:
         return "tenant", "landlord", False
     return "unknown", "unknown", False
+
+
+def _infer_actor(chunk_low: str) -> tuple[str, str, bool]:
+    modal = _MODAL.search(chunk_low)
+    if modal:
+        prefix = chunk_low[:modal.start()]
+        # Prefer the local fragment after the last comma, but fall back to the full
+        # prefix so parentheticals (e.g., ", whether in contract, tort or otherwise,")
+        # never erase an explicit possessive subject like "Each party's liability".
+        local_subject = prefix.rsplit(",", 1)[-1]
+        actor, _, mutual = _role_pair(local_subject)
+        if actor == "unknown" and "," in prefix:
+            actor, _, mutual = _role_pair(prefix)
+    else:
+        actor, _, mutual = _role_pair(chunk_low)
+    beneficiary = "unknown"
+    if modal:
+        action = chunk_low[modal.end():].strip()
+        recipient = re.search(
+            r"\b(?:pay|indemnify|compensate|reimburse|protect|for the benefit of|deliver to|remit to)"
+            r"\s+(?:the\s+)?(landlord|tenant|client|service provider|supplier|vendor|contractor|"
+            r"disclosing party|receiving party)\b", action
+        )
+        if recipient and not ("not" in modal[0] or "prohibited" in modal[0]):
+            beneficiary = _role_pair(recipient[1])[0]
+    return actor, beneficiary, mutual
 
 
 def _find_affirmative_chunk(text: str, cues: tuple[str, ...]) -> str | None:
@@ -120,9 +262,59 @@ def _is_negated_before(chunk_low: str, cues: tuple[str, ...]) -> bool:
     return False
 
 
+def _classify_chunk_modality(
+    chunk: str,
+    modal_match: re.Match[str] | None,
+    *,
+    default_modality: Literal["mandatory", "permitted", "prohibited", "conditional", "liability_exclusion"] = "mandatory",
+    negated_hint: bool = False,
+) -> tuple[Literal["mandatory", "permitted", "prohibited", "conditional", "liability_exclusion"], bool, str | None, str | None]:
+    """Classify a chunk's modality, negation flag, condition, and exception accurately."""
+    c_low = chunk.lower()
+    cond_m = _CONDITION.search(chunk)
+    exc_m = _EXCEPTION.search(chunk)
+    condition_text = cond_m.group(0).strip() if cond_m else None
+    exception_text = exc_m.group(0).strip() if exc_m else None
+    # Also capture "other than ..." carve-outs
+    if not exception_text and (om := re.search(r"\bother\s+than\s+[^.;\n]+", chunk, re.I)):
+        exception_text = om.group(0).strip()
+
+    # 1. Liability exclusion MUST NOT become a mandatory or ordinary prohibited action.
+    if _LIABILITY_EXCLUSION_RE.search(c_low):
+        # Exclude statutory carve-outs like "Neither party excludes liability for death..."
+        if not re.search(r"\b(?:does not exclude|neither party excludes|nothing in this agreement (?:shall )?excludes?)\b", c_low):
+            return "liability_exclusion", True, condition_text, exception_text
+
+    # 2. Explicit negative subjects ("Neither party shall ...", "Neither party's liability shall ...", "No party may ...")
+    prefix = c_low[:modal_match.start()] if modal_match else c_low
+    local_sub = prefix.rsplit(",", 1)[-1]
+    has_neg_subject = bool(_NEGATED_SUBJECT_RE.search(local_sub) or ("," in prefix and _NEGATED_SUBJECT_RE.search(prefix)))
+    has_not_req = bool(_NOT_REQUIRED_RE.search(c_low))
+    modal_tok = modal_match.group(0).lower() if modal_match else ""
+    modal_neg = any(t in modal_tok for t in ("not", "cannot", "can not", "prohibited"))
+
+    # Declarative liability caps ("responsibility is limited to...") are cap statements, not mandatory duties.
+    if modal_tok in {"is limited to", "are limited to"}:
+        return "conditional" if condition_text else "permitted", False, condition_text, exception_text
+    if modal_tok.startswith("obligation") and "include" in modal_tok:
+        return "mandatory", False, condition_text, exception_text
+
+    if has_neg_subject or modal_neg or negated_hint:
+        return "prohibited", True, condition_text, exception_text
+    if has_not_req:
+        return "conditional" if condition_text else "permitted", True, condition_text, exception_text
+    if modal_tok == "may":
+        return "permitted", False, condition_text, exception_text
+    if condition_text and not modal_match:
+        return "conditional", False, condition_text, exception_text
+    if modal_match:
+        return "mandatory", False, condition_text, exception_text
+    return default_modality, False, condition_text, exception_text
+
+
 def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSemantics:
     """Extract typed legal predicates deterministically using regex and negation-aware rules."""
-    text = clause.text or ""
+    text = " ".join((clause.text or "").split())
     low = text.lower()
     labels = list(clause.clause_types or [clause.clause_type])
     obligations: list[ExtractedObligation] = []
@@ -146,9 +338,13 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
             actor, beneficiary, is_mutual = _infer_actor(c_low)
             if require_actor_in and actor not in require_actor_in:
                 continue
-            negated = check_negated and _is_negated_before(c_low, (hit_cue,))
-            modality: Literal["mandatory", "permitted", "prohibited", "conditional"] = (
-                "prohibited" if negated else default_modality
+            modal = _MODAL.search(cleaned)
+            if action == "terminate_without_notice" and hit_cue in {"section 21", "no-fault eviction", "without court order"}:
+                if not modal or not re.search(r"\b(?:evict|terminate|recover possession|serve|invoke|use|rely on|seek|obtain)\b", c_low[modal.end():]):
+                    continue
+            negated_hint = check_negated and _is_negated_before(c_low, (hit_cue,))
+            modality, negated, cond_txt, exc_txt = _classify_chunk_modality(
+                cleaned, modal, default_modality=default_modality, negated_hint=negated_hint
             )
             obligations.append(
                 ExtractedObligation(
@@ -158,27 +354,29 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
                     modality=modality,
                     is_negated=negated,
                     is_mutual=is_mutual,
+                    condition_text=cond_txt,
+                    exception_text=exc_txt,
                     quote_span=cleaned,
                 )
             )
-            return
 
     # 1. Scope modification
-    _add_obligation(
-        "modify_scope",
-        (
-            "without written consent",
-            "without consent",
-            "sole discretion",
-            "changed by the disclosing party",
-            "amend deliverables",
-            "alter the scope",
-            "modify the scope",
-            "change the scope",
-            "amend the scope",
-        ),
-        default_modality="permitted",
-    )
+    if any(k in low for k in ("scope", "deliverable", "services", "work")):
+        _add_obligation(
+            "modify_scope",
+            (
+                "without written consent",
+                "without consent",
+                "sole discretion",
+                "changed by the disclosing party",
+                "amend deliverables",
+                "alter the scope",
+                "modify the scope",
+                "change the scope",
+                "amend the scope",
+            ),
+            default_modality="permitted",
+        )
 
     # 2. Payment withholding / forced continuation
     _add_obligation(
@@ -212,7 +410,10 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
 
     # 5. Confidentiality
     if "confidential" in low or "trade secret" in low:
-        _add_obligation("keep_confidential", ("confidential", "trade secret"), default_modality="mandatory")
+        if re.search(r"\b(?:disclose|reveal|divulge|publish)\b", low):
+            _add_obligation("disclose_information", ("disclose", "reveal", "divulge", "publish"))
+        elif re.search(r"\b(?:keep|protect|maintain|preserve|hold|treat)\b", low):
+            _add_obligation("keep_confidential", ("confidential", "trade secret"))
 
     # 6. Termination without notice / statutory ground
     if any(t in low for t in ("immediately without notice", "without court order", "section 21", "no-fault eviction")):
@@ -237,9 +438,9 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
             ("forfeit the deposit", "forfeited upon", "non-refundable", "without reference to any statutory deposit protection"),
             default_modality="permitted",
         )
-    if "rent" in low and any(t in low for t in ("shall pay", "payable")):
+    if "rent" in low and any(t in low for t in ("pay ", "payable")):
         _add_obligation("pay_rent", ("monthly rent", "pay rent", "rent of"), default_modality="mandatory")
-    if "deposit protection" in low and "without reference to" not in low:
+    if "deposit protection" in low and "without reference to" not in low and _MODAL.search(low):
         _add_obligation("protect_deposit", ("deposit protection",), default_modality="mandatory")
 
     # 8. Non-compete / Restraint of trade
@@ -254,10 +455,11 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
         if ry:
             restraint_months = int(ry.group(1)) * 12
 
-    if any(t in low for t in ("non-compete", "non compete", "competing business", "similar business", "restraint of trade")):
+    if re.search(r"\b(?:shall not|must not|may not|cannot|prohibited|agrees? not|will not|restrained|barred)\b"
+                 r"[^.;]{0,100}\b(?:compete|non[- ]compete|competing business|similar business|restraint of trade)\b", low):
         # For non-compete, "shall not engage in any competing business" IS an active prohibition on the party!
         nc_chunk = next(
-            (c.strip() for c in _CHUNK_SPLIT_RE.split(text) if any(k in c.lower() for k in ("non-compete", "non compete", "competing business", "similar business"))),
+            (c.strip() for c in _CHUNK_SPLIT_RE.split(text) if any(k in c.lower() for k in ("compete", "competing business", "similar business"))),
             text.strip(),
         )
         actor, beneficiary, is_mutual = _infer_actor(nc_chunk.lower())
@@ -267,13 +469,39 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
                 beneficiary=beneficiary,
                 action="non_compete",
                 modality="prohibited",
-                is_negated=False,
+                is_negated=True,
                 is_mutual=is_mutual,
                 quote_span=nc_chunk,
             )
         )
-        if restraint_months is None and any(t in low for t in ("after termination", "following termination", "post-termination", "post termination")):
-            restraint_months = 12
+    else:
+        restraint_months = None
+
+    # Preserve explicit actions outside the specialist rule vocabulary.
+    known = {ob.quote_span for ob in obligations}
+    for chunk in _CHUNK_SPLIT_RE.split(text):
+        chunk = chunk.strip()
+        if chunk in known:
+            continue
+        modal = _MODAL.search(chunk)
+        if not modal:
+            continue
+        action = chunk[modal.end():].strip()
+        if not action:
+            continue
+        actor, beneficiary, mutual = _infer_actor(chunk.lower())
+        modality, negated, cond_txt, exc_txt = _classify_chunk_modality(chunk, modal)
+        # Keep liability exclusions distinct & concise
+        if modality == "liability_exclusion":
+            action = re.sub(r"^be\s+liable\s+(?:to\s+the\s+other\s+)?(?:for\s+)?", "liability for ", action, flags=re.I)
+            action = re.sub(r"^have\s+no\s+liability\s+(?:for\s+)?", "liability for ", action, flags=re.I)
+        obligations.append(ExtractedObligation(
+            actor=actor, beneficiary=beneficiary,
+            action=action, modality=modality,
+            is_negated=negated, is_mutual=mutual,
+            condition_text=cond_txt, exception_text=exc_txt,
+            quote_span=chunk,
+        ))
 
     # Liability predicates
     liability_cap: Literal["capped", "uncapped", "excluded_all", "not_applicable"] = "not_applicable"
@@ -307,7 +535,7 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
     if any(t in low for t in ("death", "personal injury")):
         death_chunk = _find_affirmative_chunk(
             text,
-            ("excludes all liability", "excludes liability", "limiting liability", "limit liability", "disclaims all liability", "no liability", "including for death", "for death or personal injury"),
+            ("excludes all liability", "excludes liability", "limiting liability", "limit liability", "disclaims all liability", "no liability", "exclude liability", "restrict liability"),
         )
         if death_chunk and not re.search(
             r"\b(?:neither party excludes|does not exclude|nothing in this agreement (?:shall )?excludes?|cannot exclude|not limit or exclude|shall not exclude)\b",
@@ -372,6 +600,13 @@ def extract_clause_semantics_deterministic(clause: ClassifiedClause) -> ClauseSe
         term_months=term_months,
         deposit_amount_text=deposit_amount_text,
         post_termination_restraint_months=restraint_months,
+        amounts=[{"amount": m[2], "currency": m[1], "text": m[0]} for m in _MONEY.finditer(text)],
+        deadlines=_DEADLINE.findall(text),
+        durations=_DURATION.findall(text),
+        conditions=_CONDITION.findall(text),
+        exceptions=_EXCEPTION.findall(text),
+        cross_references=_CROSS_REF.findall(text),
+        defined_terms=_DEFINED.findall(text),
         statutory_references=stat_refs,
         extraction_method="deterministic_nlp",
     )
@@ -429,7 +664,18 @@ def extract_all_semantics(
     domain: str,
 ) -> list[ClauseSemantics]:
     """Compute deterministic baseline semantics and optionally enrich concurrently via Gemini."""
-    baselines = [extract_clause_semantics_deterministic(c) for c in clauses]
+    # Request-local only. Repeated text may have different heading-derived labels.
+    templates = {}
+    baselines = []
+    for clause in clauses:
+        key = (clause.text, tuple(clause.clause_types or [clause.clause_type]))
+        if key in templates:
+            entry = templates[key].model_copy(deep=True, update={"clause_index": clause.index})
+        else:
+            entry = extract_clause_semantics_deterministic(clause)
+            if len(templates) < 256:
+                templates[key] = entry
+        baselines.append(entry)
     ai_enabled = os.getenv("DOCKET_AI_EXTRACTION", "1").lower() not in {"0", "false", "off"}
     if not ai_enabled or not is_gemini_enabled() or not clauses:
         return baselines
@@ -446,7 +692,7 @@ def extract_all_semantics(
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             return pool.submit(
-                lambda: asyncio.run(_enrich_with_gemini(baselines, clauses, jurisdiction, domain))
+                copy_context().run, lambda: asyncio.run(_enrich_with_gemini(baselines, clauses, jurisdiction, domain))
             ).result(timeout=30)
     except Exception:
         return baselines

@@ -76,7 +76,7 @@ def assemble_draft(jurisdiction: str, domain: str, answers: dict) -> str:
     values: dict[str, str] = {
         "party_a": _pick_answer(answers, ("party_a", "partyA"), "Disclosing Party"),
         "party_b": _pick_answer(answers, ("party_b", "partyB"), "Receiving Party"),
-        "scope": _pick_answer(answers, ("scope",), "the engagement described in the statement of work"),
+        "scope": _pick_answer(answers, ("scope",), "the engagement described in the statement of work").rstrip().rstrip("."),
         "landlord": _pick_answer(answers, ("landlord",), "Landlord"),
         "tenant": _pick_answer(answers, ("tenant",), "Tenant"),
         "term": _pick_answer(answers, ("term_months", "term"), "12" if normalized_domain == "nda_service" else "11"),
@@ -104,6 +104,20 @@ def assemble_draft(jurisdiction: str, domain: str, answers: dict) -> str:
             choice = values.get(variant_key, "").strip().lower()
             template = clause.get("templateVariants", {}).get(choice, template)
         sections.append(f"{number}. {clause['heading']}\n{_render(template, values)}")
+
+    # Ensure any referenced Schedule A actually exists in the generated agreement
+    if normalized_domain == "rental_tenancy" and any("schedule a" in s.lower() for s in sections):
+        raw_addr = _pick_answer(answers, ("property_address", "propertyAddress"), "")
+        addr_line = raw_addr if raw_addr else "[Property address to be inserted before signing — incomplete]"
+        rent_raw = _pick_answer(answers, ("monthly_rent", "monthlyRent"), "")
+        rent_note = rent_raw if rent_raw else f"{values['monthly_rent']} (default template figure — confirm before signing)"
+        sections.append(
+            "Schedule A — Property Details\n"
+            f"Premises: {addr_line}\n"
+            f"Monthly Rent: {rent_note}\n"
+            f"Security Deposit: {values['deposit_amount']}\n"
+            f"Initial Term: {values['term']} months"
+        )
     return "\n\n".join(sections)
 
 
@@ -117,7 +131,7 @@ def _assemble_legacy(jurisdiction: str, domain: str, answers: dict) -> str:
         party_b = _pick_answer(answers, ("party_b", "partyB"), "Receiving Party")
         term = _pick_answer(answers, ("term_months", "term"), "12")
         auto_renew = _pick_answer(answers, ("auto_renew", "autoRenew"), "No")
-        scope = _pick_answer(answers, ("scope",), "the engagement described in the statement of work")
+        scope = _pick_answer(answers, ("scope",), "the engagement described in the statement of work").rstrip().rstrip(".")
         clauses = [
             f"PARTIES. This Non-Disclosure and Services Agreement is entered into between {party_a} (Disclosing Party) and {party_b} (Receiving Party).",
             f"CONFIDENTIALITY. {party_b} shall keep confidential information belonging to {party_a} strictly confidential.",

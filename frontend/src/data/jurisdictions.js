@@ -15,16 +15,6 @@ export const JURISDICTIONS = [
     corpusSummary: "14 UK Statutes indexed · Isolated KG & lexical/vector index",
     domains: ["nda_service", "rental_tenancy"],
   },
-  {
-    id: "us",
-    label: "United States",
-    shortLabel: "US",
-    operational: false,
-    corpusSummary: "Corpus not configured in active backend",
-    disabledReason:
-      "United States statutory data, knowledge graph, and FAISS index are not populated in this repository. Select India or United Kingdom to run verified contract review or guided drafting.",
-    domains: ["nda_service"],
-  },
 ];
 
 export const CONTRACT_TYPES = [

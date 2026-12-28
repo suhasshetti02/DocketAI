@@ -16,7 +16,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
 
-from app.drafting.redliner import _norm, _revision_fields, compute_word_diff, locate_revision
+from app.drafting.redliner import _norm, _revision_fields, compute_word_diff, validate_revisions, document_binding
 
 _AUTHOR = "DocketAI"
 _DISCLAIMER = (
@@ -59,17 +59,11 @@ def _add_note(doc, text: str) -> None:
     run.font.size = Pt(9)
 
 
-def _split_segments(contract_text: str, accepted_revisions: list[dict]) -> list[tuple[str, dict | None]]:
+def _split_segments(contract_text: str, accepted_revisions: list[dict], binding) -> list[tuple[str, dict | None]]:
     """Split text into ordered (segment, revision-or-None) pieces using verified revision spans."""
-    located: list[tuple[int, int, dict]] = []
-    for rev in accepted_revisions or []:
-        if not isinstance(rev, dict):
-            continue
-        original, _proposed, start, end = _revision_fields(rev)
-        span = locate_revision(contract_text, original, start, end)
-        if span and not any(span[0] < e and s < span[1] for s, e, _ in located):
-            located.append((span[0], span[1], rev))
-    located.sort(key=lambda t: t[0])
+    located, outcomes = validate_revisions(contract_text, accepted_revisions, binding=binding)
+    if len(located) != len(accepted_revisions):
+        raise ValueError(outcomes)
     segments: list[tuple[str, dict | None]] = []
     cursor = 0
     for s, e, rev in located:
@@ -119,7 +113,7 @@ def build_redlined_docx_bytes(
     for row, line in zip(table.rows, meta):
         row.cells[0].text = line
 
-    for segment, rev in _split_segments(contract_text or "", accepted_revisions):
+    for segment, rev in _split_segments(contract_text, accepted_revisions, document_binding(contract_text, jurisdiction, domain)):
         if rev is None:
             for block in re.split(r"\n\s*\n", segment):
                 if block.strip():

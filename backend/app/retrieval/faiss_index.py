@@ -31,6 +31,7 @@ except Exception:  # pragma: no cover - fallback when rank-bm25 is absent
 SentenceTransformer = None
 
 from app import config
+from app.provider_policy import provider_attempt
 from app.config import (
     EMBEDDING_BACKEND,
     EMBEDDING_DIMENSIONS,
@@ -39,6 +40,7 @@ from app.config import (
     JURISDICTIONS,
     SENTENCE_EMBEDDING_MODEL,
 )
+from app.retrieval import local_embedder
 from app.graph.build_static_graph import load_statute_text
 from app.llm.gemini_client import is_gemini_enabled
 
@@ -84,9 +86,13 @@ def _active_embedding_backend() -> str:
 
 def _active_embedding_model_name() -> str:
     backend = _active_embedding_backend()
-    if backend == "gemini" or (backend == "auto" and is_gemini_enabled()):
+    if backend in {"gemini", "auto"} and is_gemini_enabled():
         return os.environ.get("GEMINI_EMBEDDING_MODEL") or config.GEMINI_EMBEDDING_MODEL
-    if backend == "local" or (
+    if backend in {"local", "auto"}:
+        ready, _ = local_embedder.model_files_ready()
+        if ready:
+            return local_embedder.MODEL_NAME
+    if (
         (os.environ.get("DOCKET_ENABLE_EMBEDDINGS") or os.environ.get("Docket_ENABLE_EMBEDDINGS", "0")).lower()
         in {"1", "true", "yes", "on"}
     ):
@@ -112,7 +118,7 @@ def _get_model():
     try:
         model = _MODEL_CACHE.get(SENTENCE_EMBEDDING_MODEL)
         if model is None:
-            model = SentenceTransformer(SENTENCE_EMBEDDING_MODEL)
+            model = SentenceTransformer(SENTENCE_EMBEDDING_MODEL, local_files_only=True)
             _MODEL_CACHE[SENTENCE_EMBEDDING_MODEL] = model
         return model
     except Exception:
@@ -139,7 +145,7 @@ def _embed_texts(texts: list[str], *, task_type: str = "RETRIEVAL_QUERY"):
 
     truncated_texts = [str(t or "")[:MAX_EMBED_CHARS] for t in texts]
 
-    use_gemini = backend == "gemini" or (backend == "auto" and is_gemini_enabled())
+    use_gemini = backend in {"gemini", "auto"} and is_gemini_enabled()
     if use_gemini:
         api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
         if not api_key or api_key == "REPLACE_ME":
@@ -160,6 +166,7 @@ def _embed_texts(texts: list[str], *, task_type: str = "RETRIEVAL_QUERY"):
                 last_exc: Exception | None = None
                 for attempt in range(3):
                     try:
+                        provider_attempt()
                         resp = client.models.embed_content(
                             model=model_name,
                             contents=batch,
@@ -179,7 +186,7 @@ def _embed_texts(texts: list[str], *, task_type: str = "RETRIEVAL_QUERY"):
                             continue
                         break
                 if last_exc is not None or resp is None:
-                    logger.warning("Gemini embed_content failed on batch %d: %s", i // batch_size, last_exc)
+                    logger.warning("Gemini embed_content failed on batch %d", i // batch_size)
                     raise last_exc or RuntimeError("Empty embedding response")
                 batch_embs = getattr(resp, "embeddings", None) or []
                 for emb in batch_embs:
@@ -193,21 +200,30 @@ def _embed_texts(texts: list[str], *, task_type: str = "RETRIEVAL_QUERY"):
                 return None
             return _l2_normalize(np.asarray(vectors, dtype="float32"))
         except Exception as exc:
-            logger.warning("Gemini embedding generation failed: %s", exc)
+            logger.warning("Gemini embedding generation failed: %s", type(exc).__name__)
             if backend == "gemini":
                 return None
 
+    # Prefer lightweight local ONNX all-MiniLM-L6-v2 when available (zero cloud calls)
     enabled_flag = os.environ.get("DOCKET_ENABLE_EMBEDDINGS") or os.environ.get("Docket_ENABLE_EMBEDDINGS", "0")
-    if backend == "local" or enabled_flag.lower() in {"1", "true", "yes", "on"}:
-        model = _get_model()
-        if model is None:
-            logger.warning("Local SentenceTransformer model is unavailable.")
-            return None
-        try:
-            emb = model.encode(truncated_texts, convert_to_numpy=True, normalize_embeddings=True)
-            return _l2_normalize(np.asarray(emb, dtype="float32"))
-        except Exception as exc:
-            logger.warning("Local embedding generation failed: %s", exc)
+    if backend in {"local", "auto"} or enabled_flag.lower() in {"1", "true", "yes", "on"}:
+        ready, _ = local_embedder.model_files_ready()
+        if ready:
+            vecs = local_embedder.embed_texts(
+                truncated_texts,
+                batch_size=32,
+                use_cache=(task_type == "RETRIEVAL_QUERY"),
+            )
+            if vecs is not None:
+                return vecs
+        if backend == "local":
+            model = _get_model()
+            if model is not None:
+                try:
+                    emb = model.encode(truncated_texts, convert_to_numpy=True, normalize_embeddings=True)
+                    return _l2_normalize(np.asarray(emb, dtype="float32"))
+                except Exception as exc:
+                    logger.warning("Local embedding generation failed: %s", type(exc).__name__)
             return None
 
     return None
@@ -307,29 +323,53 @@ def build_index_for_jurisdiction(
                 os.environ["DOCKET_EMBEDDING_BACKEND"] = prev_backend
 
     if embeddings is not None and faiss is not None and np is not None:
+        # Validate vectors before atomic swap
+        if embeddings.ndim != 2 or embeddings.shape[0] != len(metadata):
+            raise ValueError(f"Embedding count mismatch for {jurisdiction}: {embeddings.shape} vs {len(metadata)}")
+        if not np.all(np.isfinite(embeddings)):
+            raise ValueError(f"Non-finite embedding values detected for {jurisdiction}")
+        norms = np.linalg.norm(embeddings, axis=1)
+        if not np.allclose(norms, 1.0, atol=1e-2):
+            embeddings = _l2_normalize(embeddings)
+
+        ordered_ids = [str(row.get("node_id") or row.get("section_id") or "") for row in metadata]
+        tmp_idx = FAISS_DIR / f"{jurisdiction}.index.tmp"
+        tmp_meta = FAISS_DIR / f"{jurisdiction}.metadata.json.tmp"
+        tmp_imeta = FAISS_DIR / f"{jurisdiction}.index_meta.json.tmp"
+
         index = faiss.IndexFlatIP(embeddings.shape[1])
         index.add(embeddings)
-        faiss.write_index(index, str(index_path))
-        with open(index_meta_path, "w", encoding="utf-8") as f:
+        faiss.write_index(index, str(tmp_idx))
+        with open(tmp_meta, "w", encoding="utf-8") as f:
+            json.dump(metadata, f)
+        with open(tmp_imeta, "w", encoding="utf-8") as f:
             json.dump(
                 {
                     "jurisdiction": jurisdiction,
                     "embedding_model": active_model,
                     "dimensions": int(embeddings.shape[1]),
                     "vector_count": int(embeddings.shape[0]),
+                    "normalized": True,
+                    "id_count": len(ordered_ids),
+                    "first_id": ordered_ids[0] if ordered_ids else None,
+                    "last_id": ordered_ids[-1] if ordered_ids else None,
                 },
                 f,
                 indent=2,
             )
+        # Atomic replacement
+        os.replace(tmp_meta, metadata_path)
+        os.replace(tmp_idx, index_path)
+        os.replace(tmp_imeta, index_meta_path)
+        _INDEX_CACHE.pop((str(FAISS_DIR.resolve()), jurisdiction), None)
+        return index_path
     else:
         # Keep the metadata sidecar even when embeddings are unavailable;
         # bm25_search() provides deterministic lexical retrieval.
         index_path.touch(exist_ok=True)
-
-    with open(metadata_path, "w", encoding="utf-8") as f:
-        json.dump(metadata, f)
-
-    return index_path
+        with open(metadata_path, "w", encoding="utf-8") as f:
+            json.dump(metadata, f)
+        return index_path
 
 
 def _load_index_bundle(jurisdiction: str):
@@ -375,12 +415,62 @@ def _load_index_bundle(jurisdiction: str):
     index = None
     if faiss is not None and index_path.exists() and index_path.stat().st_size > 0:
         try:
-            index = faiss.read_index(str(index_path))
+            cand = faiss.read_index(str(index_path))
+            # Validate consistency against metadata & sidecar
+            if cand.ntotal != len(metadata):
+                logger.warning("FAISS %s count mismatch (%d vs %d metadata); falling back to BM25.", jurisdiction, cand.ntotal, len(metadata))
+            elif index_meta and int(index_meta.get("dimensions") or 0) not in {0, cand.d}:
+                logger.warning("FAISS %s dimension mismatch; falling back to BM25.", jurisdiction)
+            else:
+                index = cand
         except Exception:
             index = None
 
     _INDEX_CACHE[cache_key] = (meta_mtime, idx_mtime, idx_meta_mtime, index, metadata, index_meta)
     return index, metadata, index_meta
+
+
+def get_faiss_status(jurisdiction: str) -> dict:
+    """Return honest FAISS index readiness, model identity, vector count, and fallback reason."""
+    index, metadata, index_meta = _load_index_bundle(jurisdiction)
+    embed_status = local_embedder.get_embedder_status()
+    if index is None or getattr(index, "ntotal", 0) == 0:
+        return {
+            "ready": False,
+            "vectorCount": 0,
+            "metadataCount": len(metadata),
+            "model": (index_meta or {}).get("embedding_model") or "none",
+            "dimensions": (index_meta or {}).get("dimensions") or 0,
+            "reason": "FAISS index empty or missing" if not (FAISS_DIR / f"{jurisdiction}.index").exists() or (FAISS_DIR / f"{jurisdiction}.index").stat().st_size == 0 else "FAISS index failed consistency check",
+        }
+    active_model = _active_embedding_model_name()
+    idx_model = (index_meta or {}).get("embedding_model")
+    if idx_model and active_model != "none" and idx_model != active_model:
+        return {
+            "ready": False,
+            "vectorCount": int(index.ntotal),
+            "metadataCount": len(metadata),
+            "model": idx_model,
+            "dimensions": int(index.d),
+            "reason": f"Model mismatch (index={idx_model}, active={active_model})",
+        }
+    if not embed_status["filesReady"] and active_model == "none":
+        return {
+            "ready": False,
+            "vectorCount": int(index.ntotal),
+            "metadataCount": len(metadata),
+            "model": idx_model or "none",
+            "dimensions": int(index.d),
+            "reason": embed_status["reason"] or "Embedding backend disabled",
+        }
+    return {
+        "ready": True,
+        "vectorCount": int(index.ntotal),
+        "metadataCount": len(metadata),
+        "model": idx_model or active_model,
+        "dimensions": int(index.d),
+        "reason": None,
+    }
 
 
 def load_index_for_jurisdiction(jurisdiction: str):
@@ -460,7 +550,9 @@ def bm25_search(
             title_low = (item.get("title") or "").strip().lower()
             if title_low in _BOILERPLATE_TITLES:
                 continue
-            t_terms = _content_tokens(f"{item.get('title', '')} {item.get('text', '')}")
+            # BM25Plus has already tokenized this exact title/body during construction.
+            # The sentinel for an empty document cannot occur in query tokens.
+            t_terms = bm25.doc_freqs[idx].keys()
             if len(q_terms & t_terms) < min_overlap:
                 continue
             ranked.append({**item, "score": float(score), "source": "bm25", "jurisdiction": jurisdiction})
@@ -496,11 +588,11 @@ def vector_search(
     if index is None or not metadata or faiss is None or np is None:
         return []
 
-    if index_meta is not None:
-        expected_model = index_meta.get("embedding_model")
-        active_model = _active_embedding_model_name()
-        if expected_model and active_model not in {"none", expected_model}:
-            return []
+    if getattr(index, "ntotal", 0) != len(metadata) or not index_meta:
+        return []
+    expected_model = index_meta.get("embedding_model")
+    if not expected_model or expected_model == "none" or _active_embedding_model_name() != expected_model:
+        return []
 
     query_vector = _embed_texts([query_text], task_type="RETRIEVAL_QUERY")
     if query_vector is None:

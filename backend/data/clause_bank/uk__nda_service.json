@@ -34,7 +34,7 @@
       "id": "term",
       "heading": "Term and Termination",
       "checklistItem": "Term & Termination",
-      "template": "This Agreement commences on the date of signing and continues for an initial term of {term} months. Auto-renewal is {auto_renew}. {renewal_sentence} Either party may terminate this Agreement by giving the other party 30 days prior written notice."
+      "template": "This Agreement commences on the date of signing and continues for an initial term of {term} months. {renewal_sentence} Either party may terminate this Agreement by giving the other party 30 days prior written notice."
     },
     {
       "id": "indemnification",

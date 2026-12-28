@@ -1,0 +1,130 @@
+[
+  {
+    "id": "UI-01",
+    "feature": "Review",
+    "input": "01_india_nda_unfavorable.pdf",
+    "expected": "Counts match API and evidence is jurisdiction scoped",
+    "actual": {
+      "clauses": 9,
+      "cited": 6,
+      "navigationMs": 674,
+      "state": "cold"
+    },
+    "status": "PASS",
+    "durationMs": 4396
+  },
+  {
+    "id": "UI-02",
+    "feature": "Review",
+    "input": "04_india_rental_tenancy.txt",
+    "expected": "Counts match API and evidence is jurisdiction scoped",
+    "actual": {
+      "clauses": 8,
+      "cited": 8,
+      "navigationMs": 150,
+      "state": "warm"
+    },
+    "status": "PASS",
+    "durationMs": 2149
+  },
+  {
+    "id": "UI-03",
+    "feature": "Review",
+    "input": "05_uk_nda_service.txt",
+    "expected": "Counts match API and evidence is jurisdiction scoped",
+    "actual": {
+      "clauses": 6,
+      "cited": 5,
+      "navigationMs": 193,
+      "state": "warm"
+    },
+    "status": "PASS",
+    "durationMs": 1669
+  },
+  {
+    "id": "UI-04",
+    "feature": "Review",
+    "input": "06_uk_rental_tenancy.txt",
+    "expected": "Counts match API and evidence is jurisdiction scoped",
+    "actual": {
+      "clauses": 6,
+      "cited": 5,
+      "navigationMs": 209,
+      "state": "warm"
+    },
+    "status": "PASS",
+    "durationMs": 5313
+  },
+  {
+    "id": "UI-05",
+    "feature": "Draft",
+    "input": "India/nda_service",
+    "expected": "Generated preview, clipboard, TXT and JSON match backend",
+    "actual": "12 clauses, exports and reset verified",
+    "status": "PASS",
+    "durationMs": 3635
+  },
+  {
+    "id": "UI-06",
+    "feature": "Draft",
+    "input": "India/rental_tenancy",
+    "expected": "Generated preview, clipboard, TXT and JSON match backend",
+    "actual": "10 clauses, exports and reset verified",
+    "status": "PASS",
+    "durationMs": 4072
+  },
+  {
+    "id": "UI-07",
+    "feature": "Draft",
+    "input": "United Kingdom/nda_service",
+    "expected": "Generated preview, clipboard, TXT and JSON match backend",
+    "actual": "11 clauses, exports and reset verified",
+    "status": "PASS",
+    "durationMs": 5512
+  },
+  {
+    "id": "UI-08",
+    "feature": "Draft",
+    "input": "United Kingdom/rental_tenancy",
+    "expected": "Generated preview, clipboard, TXT and JSON match backend",
+    "actual": "10 clauses, exports and reset verified",
+    "status": "PASS",
+    "durationMs": 7371
+  },
+  {
+    "id": "UI-09",
+    "feature": "Responsive",
+    "input": "390px, 768px and 1440px",
+    "expected": "Page has no horizontal overflow",
+    "actual": "All three viewport widths fit",
+    "status": "PASS",
+    "durationMs": 683
+  },
+  {
+    "id": "UI-10",
+    "feature": "Error recovery",
+    "input": "Successful HTTP with invalid report, followed by retry",
+    "expected": "Visible error, then real report",
+    "actual": "Invalid response rejected, retry passed",
+    "status": "PASS",
+    "durationMs": 987
+  },
+  {
+    "id": "UI-11",
+    "feature": "Local review and editing",
+    "input": "01_india_nda_unfavorable.pdf",
+    "expected": "Role, cancel, retry, highlight, graph, evidence and tracked edits",
+    "actual": "Local policy and full edit cycle verified",
+    "status": "PASS",
+    "durationMs": 5245
+  },
+  {
+    "id": "UI-12",
+    "feature": "Console",
+    "input": "All browser scenarios",
+    "expected": "No unexpected errors",
+    "actual": "No unexpected console errors or JavaScript exceptions",
+    "status": "PASS",
+    "durationMs": 13
+  }
+]

@@ -9,8 +9,11 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from app.provider_policy import cloud_authorized, provider_attempt
+
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-load_dotenv(BACKEND_DIR / ".env", override=False)
+if os.getenv("DOCKET_DISABLE_DOTENV") != "1":
+    load_dotenv(BACKEND_DIR / ".env", override=False)
 
 DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
 
@@ -26,6 +29,10 @@ _PLACEHOLDER_API_KEYS = frozenset({
 
 
 def is_gemini_enabled() -> bool:
+    return cloud_authorized() and has_gemini_key()
+
+
+def has_gemini_key() -> bool:
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if len(api_key) < 10:
         return False
@@ -66,7 +73,8 @@ def _parse_json_response(raw: str | None) -> dict[str, Any] | None:
         return None
     cleaned = _clean_json_text(raw)
     try:
-        return json.loads(cleaned)
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
     except Exception:
         match = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
         if not match:
@@ -88,7 +96,7 @@ def _resolve_timeout(timeout_seconds: float | None) -> float | None:
         return None
     if not math.isfinite(effective) or effective <= 0:
         return None
-    return effective
+    return min(effective, 60.0)
 
 
 def generate_text(
@@ -130,6 +138,7 @@ def generate_text(
         )
         return _extract_response_text(response)
 
+    provider_attempt()
     executor = ThreadPoolExecutor(max_workers=1)
     future = executor.submit(_call_model)
     try:
@@ -196,6 +205,7 @@ async def agenerate_json(
         if response_schema is not None:
             cfg_kwargs["response_schema"] = response_schema
         config = types.GenerateContentConfig(**cfg_kwargs)
+        provider_attempt()
         response = await asyncio.wait_for(
             client.aio.models.generate_content(
                 model=model_name,

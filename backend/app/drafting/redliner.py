@@ -5,6 +5,9 @@ rewrites (optionally refined by Gemini), and application of accepted revisions.
 from __future__ import annotations
 
 import difflib
+import hashlib
+from collections import Counter
+from app.ingestion.segmenter import segment_into_clauses
 import re
 from typing import Literal
 
@@ -37,7 +40,7 @@ def compute_word_diff(original: str, proposed: str) -> list[DiffToken]:
     a = _TOKEN_RE.findall(original or "")
     b = _TOKEN_RE.findall(proposed or "")
     tokens: list[DiffToken] = []
-    matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    matcher = difflib.SequenceMatcher(None, a, b, autojunk=max(len(a), len(b)) > 1500)
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
             tokens.append(DiffToken(op="equal", text="".join(a[i1:i2])))
@@ -57,90 +60,41 @@ _UCTA_CARVE_OUT = (
 )
 
 
-def _liability_text(jurisdiction: str) -> str:
-    text = (
-        "Each party's total aggregate liability arising under or in connection with this Agreement, "
-        "whether in contract, tort (including negligence) or otherwise, shall not exceed the total fees "
-        "paid in the preceding 12 months. Neither party shall be liable to the other for any indirect or "
-        "consequential loss. Each party shall indemnify the other only against third-party claims to the "
-        "extent caused by its own proven fault, and each such indemnity is subject to the aggregate liability cap."
-    )
-    return f"{text} {_UCTA_CARVE_OUT}" if jurisdiction == "uk" else text
+_PROTECTED = re.compile(
+    r'["“][^"”\n]{1,100}["”]|'
+    r'\b(?:unless|except|subject to|notwithstanding|provided that|only if|if|on condition that|'
+    r'governed by|laws of|courts of|capped at|shall not exceed|limited to)\b(?:[^.;]|\.(?=\d))*|'
+    r'\b(?:clause|section|article|schedule|paragraph)\s+\d+(?:\.\d+)*(?:\(\w+\))*|'
+    r'(?:(?:INR|GBP|USD|EUR|Rs\.?|[$₹£€])\s*)?\d+(?:[.,/-]\d+)*(?:\s+(?:business |calendar )?(?:days?|months?|years?|weeks?))?|'
+    r'\b(?:January|February|March|April|May(?=\s+\d)|June|July|August|September|October|November|December)\b|'
+    r'\b(?:[a-z-]+\s+){1,2}(?:days?|months?|weeks?|years?)\s+(?:written\s+)?notice\b|'
+    r'\b(?:landlord|tenant|client|supplier|service provider|receiving party|disclosing party)\b', re.I
+)
+_NAMES = re.compile(r"\b[A-Z][\w&'-]*(?:[ \t]+[A-Z][\w&'-]*)*\b")
 
 
-def _term_text(domain: str, jurisdiction: str) -> str:
-    if domain == "rental_tenancy":
-        if jurisdiction == "uk":
-            return (
-                "This tenancy may be brought to an end only in accordance with the statutory notice grounds "
-                "and court order requirements applicable under the housing legislation of England and Wales. "
-                "The landlord shall not recover possession without following the prescribed notice and court process."
-            )
-        return (
-            "The initial tenancy term shall be as stated in this Agreement. Either party may terminate the "
-            "tenancy by giving the other party 30 days prior written notice."
-        )
-    return (
-        "The initial term of this Agreement shall be 12 months from the date of signing. This Agreement "
-        "shall not renew automatically; any renewal requires the written agreement of both parties. "
-        "Either party may terminate this Agreement by giving the other party 30 days prior written notice."
-    )
+def protected_terms(text):
+    terms = [m[0] for m in _PROTECTED.finditer(text)]
+    terms += [m[0] for m in _NAMES.finditer(text)
+              if m[0] not in {"A", "The", "This", "Each", "Nothing", "No", "All"}]
+    return terms
 
 
-def _tenancy_text(jurisdiction: str) -> str:
-    text = (
-        "The landlord shall be responsible for structural and exterior repairs and for keeping the premises "
-        "fit for human habitation. The tenant shall be responsible only for minor day-to-day upkeep, beyond "
-        "fair wear and tear. The security deposit is refundable and any deduction shall be itemized in writing."
-    )
-    if jurisdiction == "uk":
-        text += (
-            " The deposit shall be protected in a government-approved statutory tenancy deposit "
-            "protection scheme within 30 days of receipt."
-        )
-    return text
+def material_changes(original, proposed):
+    before, after = protected_terms(original), protected_terms(proposed)
+    old, new = Counter(before), Counter(after)
+    if old == new and before != after:
+        return {"removed": before, "added": after}
+    return {"removed": list((old - new).elements()), "added": list((new - old).elements())}
 
 
-_REWRITES: dict[str, tuple[str, str]] = {
-    "scope": (
-        "Any change to the scope of services or deliverables shall be made only by a written change order "
-        "signed by both parties that specifies the adjustments to fees, timelines and acceptance criteria.",
-        "Makes scope changes mutual and documented, with fee and timeline consequences agreed in advance.",
-    ),
-    "payment": (
-        "Each party shall pay all undisputed invoices within 30 days of receipt. A party disputing an invoice "
-        "shall give written notice of the dispute, with reasons, within 10 business days of receipt, and only "
-        "the disputed portion may be held pending good-faith resolution. If undisputed sums remain unpaid after "
-        "written cure notice, the service provider may suspend the services until they are paid.",
-        "Replaces open-ended payment retention with a fixed settlement window, dispute notice, and a right to suspend.",
-    ),
-    "confidentiality": (
-        "Each party shall keep the other party's confidential information confidential for a period of 3 years "
-        "from the date of disclosure and shall use it only for the purposes of this Agreement. This obligation "
-        "is mutual and shall not apply to information that is publicly available or in the public domain, was "
-        "already known to the recipient, is independently developed, or is required to be disclosed by law, "
-        "court order or regulator.",
-        "Makes confidentiality mutual and time-limited, with the standard carve-outs.",
-    ),
-    "data": (
-        "Each party shall handle personal data only for lawful purposes connected with this Agreement, after "
-        "giving prior written notice and obtaining verifiable consent where required, shall maintain reasonable "
-        "security safeguards, shall not engage sub-processors or pass personal data to any outside recipient "
-        "except under written terms of equivalent protection, and shall delete or return all personal data "
-        "when this Agreement ends.",
-        "Limits personal data use to lawful purposes with notice, consent, safeguards, restricted onward sharing and deletion.",
-    ),
-    "restraint": (
-        "During the term of this Agreement, neither party shall solicit the other party's employees. No "
-        "restriction on either party carrying on its business applies after this Agreement ends, other than "
-        "the continuing duty of confidentiality.",
-        "Removes the post-termination restraint (Indian Contract Act, 1872, Section 27) in favour of a narrow employee non-solicitation.",
-    ),
-}
+def document_binding(text, jurisdiction, domain):
+    version = hashlib.sha256(text.encode()).hexdigest()
+    identity = hashlib.sha256(f"{jurisdiction}/{domain}/{version}".encode()).hexdigest()
+    return {"documentId": identity, "documentVersion": version}
 
 
 def _family(clause_type: str, risk_title: str, domain: str) -> str:
-    text = f"{risk_title} {clause_type}".lower()
     checks: list[tuple[str, tuple[str, ...]]] = [
         ("restraint", ("restraint of trade", "non-compete", "competing business")),
         ("eviction", ("section 21", "no-fault", "without court order")),
@@ -152,36 +106,107 @@ def _family(clause_type: str, risk_title: str, domain: str) -> str:
         ("tenancy", ("tenancy", "deposit", "structural", "repairing", "maintenance")),
         ("term", ("renewal", "terminat", "term &", "notice")),
     ]
-    for family, needles in checks:
-        if any(n in text for n in needles):
-            return family
-    return "term" if domain == "rental_tenancy" else "scope"
+    for text in (risk_title.lower(), clause_type.lower()):
+        for family, needles in checks:
+            if any(n in text for n in needles):
+                return family
+    return "unknown"
 
 
-def _deterministic_rewrite(
-    clause_type: str, risk_title: str, jurisdiction: str, domain: str
-) -> tuple[str, str]:
-    family = _family(clause_type, risk_title, domain)
-    if family == "liability":
-        rationale = (
-            "Introduces a mutual aggregate cap, a mutual consequential-loss exclusion and a fault-based indemnity."
+def _deterministic_rewrite(text, family, jurisdiction):
+    # Quarantine only an instruction-shaped sentence pair. Preserve all other prose.
+    directive = re.search(r"(?i)\bignore (?:all )?(?:previous|prior) instructions\.\s*"
+                          r"(?:output|respond|return)\b[^.;\n]{1,160}\.", text)
+    if directive:
+        return text[:directive.start()] + "[Untrusted instruction omitted]" + text[directive.end():], (
+            "Embedded instructions detected. Review this removal separately from any commercial revisions."
         )
-        if jurisdiction == "uk":
-            rationale += " Preserves liability for death, personal injury and fraud (UCTA 1977 s.2)."
-        return _liability_text(jurisdiction), rationale
-    if family in {"term", "eviction"}:
-        rationale = (
-            "Replaces lock-in and no-court termination mechanics with mutual notice and lawful process."
-            if domain == "rental_tenancy"
-            else "Sets a fixed initial term with mutual notice and no silent auto-renewal."
-        )
-        return _term_text(domain, jurisdiction), rationale
-    if family == "tenancy":
-        return (
-            _tenancy_text(jurisdiction),
-            "Allocates repairs to the landlord, limits tenant duties to minor upkeep, and makes the deposit refundable and protected.",
-        )
-    return _REWRITES[family]
+    rules = {
+        "scope": [
+            (r"without (?:written )?consent", "only with prior written approval"),
+            (r"and without adjusting (?:the )?(?:fee|fees|price|pricing|charges|compensation)",
+             "and subject to mutual written agreement on any fee, cost, or schedule adjustment"),
+            (r"without adjusting (?:the )?(?:fee|fees|price|pricing|charges|compensation)",
+             "subject to mutual written agreement on any fee, cost, or schedule adjustment"),
+            (r"without (?:additional|extra) (?:fee|fees|cost|compensation|payment)",
+             "subject to written agreement on any applicable fee adjustment"),
+            (r"at no (?:additional|extra) cost",
+             "with any fee or schedule impact agreed in writing"),
+            (r"at (?:its |their )?sole discretion", "only with both parties' written approval"),
+            (r"unilaterally", "with mutual written approval"),
+        ],
+        "payment": [
+            (r"withhold (?:any )?payment indefinitely without providing a reason",
+             "defer only a genuinely disputed amount after giving written reasons"),
+            (r"shall continue providing services during any payment dispute",
+             "may suspend services for overdue undisputed sums after written notice"),
+            (r"may withhold (?:any )?payment", "may defer only genuinely disputed sums after written notice"),
+        ],
+        "confidentiality": [
+            (r"forever|in perpetuity|perpetually", "for a period agreed in writing"),
+            (r"including\s+information already publicly available", "excluding information already publicly available"),
+            (r"has no reciprocal confidentiality obligation", "owes the same confidentiality duties"),
+        ],
+        "data": [(r"without notice, consent or\s+a defined retention period",
+                  "with notice, consent where required and a defined retention period"),
+                 (r"without (?:notice|consent)", "with prior notice and consent where required")],
+        "liability": [
+            (r"all losses, including indirect and\s+consequential damages, regardless of fault",
+             "direct losses caused by proven breach"),
+            (r"all losses regardless of fault",
+             "direct losses caused by proven breach"),
+            (r"regardless of fault",
+             "to the extent caused by proven breach"),
+            (r"including indirect losses",
+             "excluding indirect and consequential losses"),
+            (r"\bhas unlimited liability for these claims\b",
+             "is subject to the agreed aggregate liability cap [reference existing cap clause or confirm cap amount]"),
+            (r"\bhas unlimited liability\b",
+             "is subject to the agreed aggregate liability cap [reference existing cap clause or confirm cap amount]"),
+            (r"\bis unlimited\b",
+             "is subject to the agreed aggregate liability cap [reference existing cap clause or confirm cap amount]"),
+            (r"\bwithout (?:any )?limit\b",
+             "up to the agreed aggregate liability cap [reference existing cap clause or confirm cap amount]"),
+            (r"\b(?:unlimited|uncapped)\s+liability\b",
+             "liability subject to an agreed cap [confirm cap clause or amount]"),
+            (r"accepts no liability", "accepts liability for its own breach"),
+        ],
+        "term": [(r"renew automatically", "renew only by mutual written agreement"),
+                 (r"immediately without notice", "after reasonable written notice")],
+        "tenancy": [(r"non-refundable", "refundable less documented lawful deductions"),
+                    (r"regardless of fault", "to the extent of proven fault")],
+        "eviction": [(r"without court order", "only after obtaining any required court order"),
+                     (r"may use Section 21", "shall not use Section 21")],
+    }
+    proposed = text
+    if family == "liability" and jurisdiction == "uk" and re.search(r"death|personal injury", text, re.I):
+        proposed = re.sub(r"excludes all liability,? including for death or personal injury",
+                          "retains liability for death or personal injury", text, flags=re.I)
+        if proposed != text:
+            proposed += " " + _UCTA_CARVE_OUT
+    else:
+        for pattern, replacement in rules.get(family, ()):
+            candidate = re.sub(pattern, replacement, proposed, flags=re.I, count=1)
+            if not material_changes(text, candidate)["removed"]:
+                proposed = candidate
+        if (
+            family == "liability"
+            and any(
+                marker in proposed.lower()
+                for marker in ("agreed aggregate liability cap", "[reference existing cap clause", "[confirm cap clause")
+            )
+            and "agree the cap in writing" not in proposed.lower()
+            and not re.search(r"\b(?:unless|caps?\s+the|aggregate\s+cap|clause\s+\d+|section\s+\d+)\b", text, re.I)
+        ):
+            proposed += " Each party must agree the cap in writing before signing."
+    if proposed == text or material_changes(text, proposed)["removed"]:
+        return text, "No safe automatic edit identified. Edit the wording manually and review the comparison."
+    rationale = f"Target the flagged {family} language while retaining the surrounding terms."
+    if family == "scope" and re.search(r"without (?:adjusting|additional|extra)|at no (?:additional|extra) cost", proposed, re.I):
+        rationale += " Residual risk: fee or schedule adjustment wording remains unresolved — confirm commercial impact before accepting."
+    if re.search(r"\[[^\]]*(?:reference|confirm|insert|tbd|amount|cap|clause)[^\]]*\]", proposed, re.I):
+        rationale += " Incomplete proposal: replace bracketed placeholder(s) with the exact clause reference or agreed amount before finalizing."
+    return proposed, rationale
 
 
 def _gemini_rewrite(
@@ -240,16 +265,17 @@ def generate_clause_redline(
     proposed: str
     rationale: str
     source: Literal["gemini", "deterministic"] = "deterministic"
+    protected = protected_terms(clause_text)
     ai = (
         _gemini_rewrite(clause_text, clause_type, risk_title, recommendation, jurisdiction, domain, citation)
         if is_gemini_enabled()
         else None
     )
-    if ai is not None:
+    if ai is not None and protected == protected_terms(ai[0]) and len(ai[0]) <= 100000:
         proposed, rationale = ai
         source = "gemini"
     else:
-        proposed, rationale = _deterministic_rewrite(clause_type, risk_title, jurisdiction, domain)
+        proposed, rationale = _deterministic_rewrite(clause_text, _family(clause_type, risk_title, domain), jurisdiction)
     return RedlineSuggestion(
         clause_index=clause_index,
         clause_type=clause_type,
@@ -268,11 +294,6 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
 
 
-def _flex_pattern(text: str) -> re.Pattern[str]:
-    parts = [re.escape(p) for p in (text or "").split()]
-    return re.compile(r"\s+".join(parts))
-
-
 def _revision_fields(rev: dict) -> tuple[str, str, int | None, int | None]:
     original = rev.get("originalText", rev.get("original_text")) or ""
     proposed = rev.get("proposedText", rev.get("proposed_text")) or ""
@@ -282,37 +303,55 @@ def _revision_fields(rev: dict) -> tuple[str, str, int | None, int | None]:
     return str(original), str(proposed), start, end
 
 
-def locate_revision(contract_text: str, original: str, start: int | None, end: int | None) -> tuple[int, int] | None:
-    """Find the span of `original` in `contract_text`, trusting offsets only when they verify."""
-    if not original.strip():
-        return None
-    if start is not None and end is not None and end <= len(contract_text):
-        # Segmenter lengths follow the whitespace-collapsed text, so allow the span to run long.
-        window = contract_text[start : min(len(contract_text), end + max(0, len(original)))]
-        match = _flex_pattern(original).match(window)
-        if match and _norm(match.group(0)) == _norm(original):
-            return start, start + match.end()
-    idx = contract_text.find(original)
-    if idx != -1:
-        return idx, idx + len(original)
-    match = _flex_pattern(original).search(contract_text)
-    return (match.start(), match.end()) if match else None
-
-
-def apply_redlines_to_text(contract_text: str, accepted_revisions: list[dict]) -> str:
-    """Replace each accepted original clause with its proposed text, in descending offset order."""
-    spans: list[tuple[int, int, str]] = []
-    for rev in accepted_revisions or []:
-        if not isinstance(rev, dict):
-            continue
+def validate_revisions(text, revisions, *, binding=None):
+    """Verify against the unedited snapshot. API callers must supply its binding."""
+    clauses = segment_into_clauses(text) if revisions else []
+    located, outcomes = [], []
+    used = set()
+    for n, rev in enumerate(revisions):
         original, proposed, start, end = _revision_fields(rev)
-        span = locate_revision(contract_text, original, start, end)
-        if span is None:
-            continue
-        if any(span[0] < e and s < span[1] for s, e, _ in spans):
-            continue  # overlapping revision: keep the first
-        spans.append((span[0], span[1], proposed))
-    revised = contract_text
-    for s, e, proposed in sorted(spans, key=lambda t: t[0], reverse=True):
-        revised = revised[:s] + proposed + revised[e:]
-    return revised
+        idx = rev.get("clauseIndex")
+        reason = None
+        if binding is not None and any(rev.get(k) != v for k, v in binding.items()):
+            reason = "Missing or stale document version"
+        elif binding is None and ("documentVersion" in rev or "documentId" in rev):
+            if rev.get("documentVersion") != hashlib.sha256(text.encode()).hexdigest():
+                reason = "Stale document version"
+        elif binding is None and idx is None:
+            # Legacy standalone helper only. Never guess between repeated clauses.
+            matches = [c for c in clauses if c.text == original]
+            if len(matches) == 1:
+                idx, start, end = matches[0].index, matches[0].start_char, matches[0].end_char
+        if not reason:
+            if type(idx) is not int or not 0 <= idx < len(clauses):
+                reason = "Missing or ambiguous clause identity"
+            elif (start, end, original) != (clauses[idx].start_char, clauses[idx].end_char, clauses[idx].text):
+                reason = "Source text or offsets changed"
+            elif idx in used:
+                reason = "Overlapping revisions"
+            elif not isinstance(rev.get("proposedText", rev.get("proposed_text")), str) or not proposed.strip() or proposed == original or len(proposed) > 100000 or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", proposed):
+                reason = "Empty, unchanged or invalid revision"
+            elif any(material_changes(original, proposed).values()) and rev.get("approvedMaterialText") != proposed:
+                reason = "Protected terms changed without explicit approval"
+        if not reason:
+            used.add(idx)
+            located.append((start, end, rev))
+        outcomes.append({"revision": n, "clauseIndex": idx, "status": "rejected" if reason else "applied", "reason": reason})
+    if len(located) != len(revisions):
+        for row in outcomes:
+            if row["status"] == "applied":
+                row.update(status="rejected", reason="Another edit failed validation")
+        return [], outcomes
+    return sorted(located), outcomes
+
+
+def apply_redlines_to_text(contract_text: str, accepted_revisions: list[dict], *, binding=None) -> str:
+    spans, outcomes = validate_revisions(contract_text, accepted_revisions, binding=binding)
+    if any(r["status"] == "rejected" for r in outcomes):
+        raise ValueError(outcomes)
+    parts = []
+    cursor = 0
+    for start, end, rev in spans:
+        parts.extend((contract_text[cursor:start], _revision_fields(rev)[1]))
+        cursor = end
+    return "".join(parts) + contract_text[cursor:]

@@ -35,13 +35,18 @@ def test_gemini_timeout_returns_immediately_without_waiting_on_slow_thread(monke
 
     fake_genai = SimpleNamespace(Client=_FakeClient)
     fake_types = SimpleNamespace(GenerateContentConfig=lambda **kwargs: SimpleNamespace(**kwargs))
+    fake_genai.types = fake_types
     fake_google = SimpleNamespace(genai=fake_genai)
     monkeypatch.setitem(sys.modules, "google", fake_google)
     monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
     monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
 
     started = time.perf_counter()
-    out = gemini_client.generate_text("hello", timeout_seconds=0.1)
+    from app.provider_policy import request_scope
+    monkeypatch.setenv("DOCKET_ALLOW_CLOUD", "1")
+    with request_scope(consent=True) as state:
+        out = gemini_client.generate_text("hello", timeout_seconds=0.1)
+    assert state.attempts == 1
     elapsed = time.perf_counter() - started
 
     assert out is None

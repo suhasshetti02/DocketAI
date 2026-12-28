@@ -6,7 +6,6 @@ jurisdiction, offline. This is curation work, not an ML pipeline step.
 re-run) offline script, invoked deliberately via scripts/build_static_graphs.py. ***
 """
 import json
-import pickle
 from pathlib import Path
 
 import networkx as nx

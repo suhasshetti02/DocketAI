@@ -1,0 +1,10 @@
+{
+  "jurisdiction": "uk",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "dimensions": 384,
+  "vector_count": 1233,
+  "normalized": true,
+  "id_count": 1233,
+  "first_id": "uk:CRA:1",
+  "last_id": "uk:UCTA:32"
+}

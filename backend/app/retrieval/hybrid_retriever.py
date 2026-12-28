@@ -5,6 +5,9 @@ dense FAISS vector search with strict jurisdiction, sub-jurisdiction,
 Act-applicability, and topical title filtering.
 """
 import re
+import json
+from functools import lru_cache
+from app.config import STATUTES_DIR
 
 import networkx as nx
 
@@ -57,6 +60,16 @@ _OFF_TOPIC_TITLE_CUES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("blacklisting", ("ticket", "resale", "re-sale", "sporting", "cultural event")),
     ("investigatory powers", ("investigatory", "enforcer", "competition authority")),
     ("excluded contracts", ("electricity", "gas supplier", "water", "utilities")),
+    ("criminal act", ("criminal", "crime", "offence", "offense", "felony")),
+    ("non-liability of employer", ("employer", "employment", "criminal", "agent")),
+    ("acting in good faith", ("good faith", "agent", "principal")),
+    ("agent's authority", ("agent", "principal", "power of attorney")),
+    ("computer source documents", ("tamper", "conceal", "destroy source code", "alter source code")),
+    ("tampering with computer", ("tamper", "conceal", "hack", "unauthorized access")),
+    ("adr provider", ("adr", "alternative dispute resolution", "redress scheme", "ombudsman")),
+    ("exempt redress", ("redress scheme", "adr", "ombudsman")),
+    ("ratification", ("ratif", "ratification", "without authority", "on behalf of another")),
+    ("unauthorized act", ("ratif", "unauthorized act", "on behalf of another")),
 )
 
 
@@ -70,6 +83,59 @@ def normalize_clause_type_id(clause_type: str) -> str:
         return _CLAUSE_TYPE_ID_ALIASES[lowered]
     slug = re.sub(r"[^a-z0-9]+", "_", lowered).strip("_")
     return f"clause_type:{slug}" if slug else "clause_type:unclassified"
+
+
+@lru_cache(maxsize=2)
+def _source_records(jurisdiction, snapshot):
+    """Read original sections, never normalized search text or draft templates."""
+    manifest, *files = (path for path, _ in snapshot)
+    try:
+        sources = {m["file"]: m for m in json.loads(manifest.read_text(encoding="utf8"))["files"]}
+    except (OSError, ValueError, KeyError):
+        sources = {}
+    records = {}
+    for path in files:
+        try:
+            sections = json.loads(path.read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            continue
+        for row in sections:
+            key = row.get("node_id", "")
+            if (row.get("jurisdiction") != jurisdiction or not key.startswith(jurisdiction + ":")
+                    or row.get("status", "in_force") != "in_force"
+                    or row.get("oversized") or not row.get("text")):
+                continue
+            if key in records:
+                records[key] = None  # ambiguous identity
+                continue
+            meta = sources.get(row.get("source_file"), {})
+            records[key] = {
+                "node_id": key, "jurisdiction": jurisdiction, "text": row["text"],
+                "title": _display_citation_title(row.get("title"), row.get("act_short"), row.get("section_id")),
+                "act": row.get("act"), "section_id": row.get("section_id"),
+                "source_url": row.get("source_url") or meta.get("source_url"),
+                "version": {k: row.get(k) or meta.get(k) for k in
+                            ("year", "status", "version", "date_downloaded", "processed_on", "sha256")
+                            if row.get(k) or meta.get(k)},
+            }
+    return records
+
+
+def statute_records(jurisdiction):
+    if jurisdiction not in {"india", "uk"}:
+        return {}
+    files = [STATUTES_DIR / f"sources_{jurisdiction}.json",
+             *sorted((STATUTES_DIR / jurisdiction).glob("*.json"))]
+    return _source_records(jurisdiction, tuple(
+        (p, p.stat().st_mtime_ns if p.is_file() else None) for p in files
+    ))
+
+
+def source_hits(hits, records, jurisdiction):
+    for hit in hits:
+        record = records.get(hit.get("node_id"))
+        if record and hit.get("jurisdiction", jurisdiction) == jurisdiction:
+            yield {**hit, **record}
 
 
 def _metadata_lookup(jurisdiction: str) -> dict[str, dict]:
@@ -298,22 +364,16 @@ def retrieve_grounding(
     top_k: int = 3,
     extra_clause_types: list[str] | None = None,
     sub_jurisdiction: str | None = None,
+    *, semantics=None, domain=None,
 ) -> list[dict]:
-    """
-    Fuse Graph traversal, BM25Plus lexical search, and dense FAISS vector search
-    via weighted Reciprocal Rank Fusion (RRF, k=60).
-    """
-    if graph is None:
-        return []
-
-    graph_hits = _collect_graph_hits(
-        graph,
-        jurisdiction,
-        clause_text,
-        clause_type_id,
-        extra_clause_types=extra_clause_types,
-        sub_jurisdiction=sub_jurisdiction,
-    )
+    """Lexical anchor with bounded, context-weighted reciprocal rank fusion."""
+    try:
+        graph_hits = _collect_graph_hits(
+            graph, jurisdiction, clause_text, clause_type_id,
+            extra_clause_types=extra_clause_types, sub_jurisdiction=sub_jurisdiction,
+        ) if graph is not None else []
+    except (OSError, ValueError, KeyError, nx.NetworkXException):
+        graph_hits = []
 
     try:
         raw_bm25 = faiss_index.bm25_search(
@@ -368,14 +428,45 @@ def retrieve_grounding(
     _register(bm25_hits, "bm25", RRF_WEIGHT_BM25)
     _register(vector_hits, "vector", RRF_WEIGHT_VECTOR)
 
-    ordered_keys = sorted(
-        fused.keys(),
-        key=lambda k: (
-            -scores_rrf[k],
-            0 if ranks[k]["graphRank"] is not None else 1,
-            k,
-        ),
-    )
+    query = faiss_index._content_tokens(clause_text)
+    obligations = getattr(semantics, "obligations", [])
+    roles = {o.actor.replace("_", " ") for o in obligations if o.actor != "unknown"}
+    actions = {word for o in obligations for word in o.action.split("_") if len(word) > 3}
+    negated = any(o.is_negated for o in obligations) or bool(re.search(r"\b(?:not|never|cannot)\b", clause_text, re.I))
+    qualified = bool(getattr(semantics, "exceptions", []) or re.search(r"\b(?:except|unless)\b", clause_text, re.I))
+    reasons = {}
+    for key, hit in fused.items():
+        ranks_for_hit = ranks[key]
+        lexical = ranks_for_hit["bm25Rank"]
+        title = (hit.get("title") or "").lower()
+        passage = title + " " + (hit.get("text") or "")[:750].lower()
+        matches = sorted(query & faiss_index._content_tokens(title))
+        signals = []
+        boost = min(3, len(matches)) * .04
+        if matches:
+            signals.append("Title matches " + ", ".join(matches[:4]))
+        for label, match in (
+            ("Party", any(role in passage for role in roles)),
+            ("Action", any(action in passage for action in actions)),
+            ("Contract family", domain == "rental_tenancy" and any(t in passage for t in ("landlord", "tenant", "tenancy"))),
+            ("Negation", negated and bool(re.search(r"\b(?:not|cannot|prohibited)\b", passage))),
+            ("Exception", qualified and bool(re.search(r"\b(?:unless|except|subject to)\b", passage))),
+        ):
+            if match:
+                boost += .035
+                signals.append(label)
+        if ranks_for_hit["graphRank"]:
+            signals.append("Clause mapping · " + str(hit.get("edge_type") or clause_type_id))
+        if lexical:
+            # k=60 alone makes neighboring lexical ranks nearly indistinguishable.
+            # Give the leading scoped lexical result priority over generic graph links.
+            scores_rrf[key] += (1 + boost) / (30 * lexical)
+            if lexical == 1:
+                signals.insert(0, "Leading scoped BM25 result")
+        elif ranks_for_hit["graphRank"]:
+            scores_rrf[key] *= .5 + boost
+        reasons[key] = signals
+    ordered_keys = sorted(fused, key=lambda key: (ranks[key]["bm25Rank"] != 1, -scores_rrf[key], key))
 
     cleaned: list[dict] = []
     for key in ordered_keys[:top_k]:
@@ -387,9 +478,10 @@ def retrieve_grounding(
         out["retrieval_signals"] = {
             **ranks[key],
             "rrfScore": rrf_val,
+            "rankingReasons": reasons[key],
         }
         amendment_notices: list[dict] = []
-        if key in graph:
+        if graph is not None and key in graph:
             for _, target_id, edata in graph.out_edges(key, data=True):
                 if edata.get("type") != "AMENDED_BY":
                     continue

@@ -211,3 +211,85 @@ def test_api_check_handles_corrupted_scanned_and_valid_uploads():
     assert "%PDF-" not in body["extractedText"]
     assert body["extractionInfo"]["parserUsed"] == "pymupdf"
     assert body["summary"]["high"] >= 5
+
+
+def test_order_and_mixed_page_locations():
+    doc = docx.Document()
+    doc.add_paragraph("Start of document.")
+    doc.add_table(rows=1, cols=1).cell(0, 0).text = "The supplier must pay the invoice."
+    doc.add_paragraph("End of document.")
+    buf = io.BytesIO()
+    doc.save(buf)
+    word = parse_document("ordered.docx", buf.getvalue())
+    assert word.page_count is None
+    assert word.raw_text.index("Start") < word.raw_text.index("supplier") < word.raw_text.index("End")
+    with fitz.open() as pdf:
+        for line in ("1. The tenant shall pay monthly rent.", None, "2. The landlord must make repairs."):
+            page = pdf.new_page()
+            if line:
+                page.insert_text((40, 50), "CONFIDENTIAL\n" + line)
+            else:
+                pix = fitz.Pixmap(fitz.csRGB, (0, 0, 20, 20), False)
+                pix.clear_with(240)
+                page.insert_image(page.rect, pixmap=pix)
+        upload = UploadFile(filename="mixed.pdf", file=io.BytesIO(pdf.tobytes()))
+    report = asyncio.run(check_contract("uk", "rental_tenancy", upload))
+    assert "CONFIDENTIAL" not in report["extractedText"]
+    assert report["extractionInfo"]["quality"] == "partial"
+    assert report["extractionInfo"]["unreadablePages"] == [2]
+    assert report["extractionInfo"]["suspectedScanPages"] == [2]
+    assert [c["pages"] for c in report["clauses"]] == [[1], [3]]
+    assert any("OCR" in warning["message"] for warning in report["warnings"])
+
+
+def test_opposite_eviction_modalities_and_bare_reference():
+    for modal, expected in [("may", "permitted"), ("shall not", "prohibited"), ("may not", "prohibited")]:
+        text = f"The landlord {modal} use Section 21 to evict the tenant."
+        result = run_pipeline(text, "uk", "rental_tenancy")
+        ob = result.extracted_semantics[0]["obligations"][0]
+        assert ob["modality"] == expected and ob["actor"] == "landlord"
+        assert any(f["severity"] == "high" for f in result.flags) == (expected == "permitted")
+    neutral = run_pipeline("See Section 21 for the eviction procedure.", "uk", "rental_tenancy")
+    assert neutral.flags[0]["severity"] == "uncertain"
+    assert any(row["status"] == "uncertain" for row in neutral.checklist_details["present"])
+
+
+def test_clause_offsets_conditions_and_headings():
+    text = ('1. Confidentiality\n1.1 The client must pay the supplier GBP 1,200.50\n'
+            'within 15 business days only if approved, unless Clause 3.2 applies.\n'
+            '(a) The client may not withhold payment.\n(b) The client may not withhold payment.')
+    result = run_pipeline(text, "india", "nda_service")
+    assert len(result.clauses) == 3
+    for c in result.clauses:
+        assert text[c["startChar"]:c["endChar"]] == c["text"]
+    first = result.extracted_semantics[0]
+    assert first["clause_types"] == ["Payment Terms"]
+    assert first["obligations"][0]["beneficiary"] == "service_provider"
+    assert first["exceptions"] == ["unless Clause 3.2 applies"]
+    assert first["amounts"][0]["amount"] == "1,200.50"
+    assert first["payment_days"] == 15 and first["conditions"] and first["exceptions"]
+    assert first["cross_references"] == ["Clause 3.2"]
+    assert result.extracted_semantics[1]["obligations"][0]["is_negated"]
+
+
+def test_inherent_checklist_and_exact_source_slices():
+    from app.api.report_serializer import serialize_report
+    from app.retrieval.hybrid_retriever import statute_records
+
+    result = run_pipeline("The Disclosing Party may withhold any payment indefinitely without providing a reason.",
+                          "india", "nda_service", party_role="disclosing_party")
+    report = serialize_report(result, "india", "nda_service")
+    assert report["inherentSummary"]["high"] == 1 and report["summary"]["low"] == 1
+    assert any(item["item"] == "Payment Terms" and item["status"] == "present_risky"
+               for item in report["checklistDetails"]["present"])
+    records = statute_records("india")
+    findings = [f for stage in report["stages"].values() for f in stage]
+    assert findings[0]["citations"]
+    for citation in findings[0]["citations"]:
+        source = records[citation["nodeId"]]["text"]
+        assert source[citation["sourceStart"]:citation["sourceEnd"]] == citation["text"]
+
+def test_qualified_withholding_is_not_indefinite_permission():
+    result = run_pipeline("The client may withhold payment only if the invoice is disputed.", "india", "nda_service")
+    assert result.flags[0]["severity"] == "medium"
+    assert "condition" in result.flags[0]["body"]

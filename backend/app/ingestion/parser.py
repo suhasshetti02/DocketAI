@@ -5,8 +5,13 @@ Strict extraction without raw-byte decoding fallbacks for binary formats (PDF/DO
 paired with extraction quality validation prior to segmentation.
 """
 import io
+import zipfile
+from app import limits
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from collections import Counter
+
+from app.provider_policy import stage_timer
 
 try:
     import docx  # type: ignore
@@ -25,9 +30,18 @@ class DocumentExtractionError(ValueError):
 @dataclass
 class ParsedDocument:
     raw_text: str
-    page_count: int
+    page_count: int | None
     was_scanned: bool  # True if OCR fallback was used (always False without OCR)
     parser_used: str = "plaintext"
+    page_ranges: list[dict] = field(default_factory=list)
+    unreadable_pages: list[int] = field(default_factory=list)
+    suspected_scan_pages: list[int] = field(default_factory=list)
+
+    @property
+    def quality(self):
+        if self.unreadable_pages or self.suspected_scan_pages:
+            return "partial"
+        return "check encoding" if "\ufffd" in self.raw_text else "selectable text"
 
 
 _PDF_BINARY_MARKERS = (
@@ -44,6 +58,8 @@ _PDF_BINARY_MARKERS = (
 
 def validate_extracted_text(raw_text: str, source_kind: str = "document") -> str:
     """Reject empty, binary, PDF-internal, or unreadable extracted text."""
+    if len(raw_text or "") > limits.CHARS:
+        raise DocumentExtractionError("DOCUMENT_LIMIT", "Extracted text exceeds the character limit.")
     text = (raw_text or "").strip()
     if not text:
         raise DocumentExtractionError(
@@ -109,8 +125,25 @@ def _extract_pdf_page_text(page) -> str:
     ]
     if text_blocks:
         text_blocks.sort(key=lambda b: (round(float(b[1]), 1), round(float(b[0]), 1)))
+        # Read distinct columns vertically. Full-width titles and dividers
+        # separate column groups. Keep simple and ambiguous layouts in y order.
+        mid = page.rect.width / 2
+        ordered, left, right = [], [], []
+        for block in text_blocks + [None]:
+            if block and block[2] < mid - 4:
+                left.append(block)
+            elif block and block[0] > mid + 4:
+                right.append(block)
+            else:
+                if len(left) >= 2 and len(right) >= 2:
+                    ordered.extend(left + right)
+                else:
+                    ordered.extend(sorted(left + right, key=lambda b: (b[1], b[0])))
+                if block:
+                    ordered.append(block)
+                left, right = [], []
         cleaned_blocks = []
-        for block in text_blocks:
+        for block in ordered:
             lines = [line.rstrip() for line in str(block[4]).replace("\r\n", "\n").splitlines()]
             joined = "\n".join(line for line in lines if line.strip())
             if joined:
@@ -120,6 +153,23 @@ def _extract_pdf_page_text(page) -> str:
 
     fallback_page = page.get_text("text") or ""
     return fallback_page.replace("\r\n", "\n").strip()
+
+
+def _strip_running_margins(pages):
+    """Remove short recurring margin labels, never repeated operative sentences."""
+    lines = [text.strip().splitlines() for text in pages]
+    for edge in (0, -1):
+        counts = Counter(row[edge].strip() for row in lines if len(row) >= 2)
+        for row in lines:
+            if len(row) < 2:
+                continue
+            label = row[edge].strip()
+            if re.fullmatch(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", label, re.I) or (
+                counts[label] >= max(2, (len(pages) + 1) // 2) and len(label) < 80
+                and not re.search(r"[.;:]$|\b(?:shall|may|must|will|agrees?|is|are)\b|^\d+\.", label, re.I)
+            ):
+                row.pop(edge)
+    return ["\n".join(row).strip() for row in lines]
 
 
 def parse_pdf(file_bytes: bytes) -> ParsedDocument:
@@ -154,15 +204,47 @@ def parse_pdf(file_bytes: bytes) -> ParsedDocument:
             )
 
         page_count = len(pdf)
+        if page_count > limits.PAGES:
+            raise DocumentExtractionError("DOCUMENT_LIMIT", "PDF exceeds the page limit.")
+        extracted_size = 0
         if page_count == 0:
             raise DocumentExtractionError(
                 "EMPTY_DOCUMENT",
                 "The uploaded PDF contains zero pages.",
             )
 
-        page_texts = [_extract_pdf_page_text(page) for page in pdf]
-        raw = "\n\n".join(t for t in page_texts if t).strip()
-        if not raw:
+        with stage_timer("extract"):
+            pages, scans = [], []
+            for n, page in enumerate(pdf, 1):
+                try:
+                    selectable = _extract_pdf_page_text(page)
+                except (RuntimeError, ValueError):
+                    selectable = ""
+                try:
+                    if any(fitz.Rect(image["bbox"]).get_area() > page.rect.get_area() * .55
+                           for image in page.get_image_info()) and len(selectable.split()) < 25:
+                        scans.append(n)
+                except (RuntimeError, ValueError):
+                    scans.append(n)
+                extracted_size += len(selectable)
+                if extracted_size > limits.CHARS:
+                    raise DocumentExtractionError("DOCUMENT_LIMIT", "PDF exceeds the character limit.")
+                pages.append(selectable)
+            parts, ranges, missing = [], [], []
+            cursor = 0
+            for n, text in enumerate(_strip_running_margins(pages), 1):
+                if not text:
+                    missing.append(n)
+                    continue
+                if not any(c.isalpha() for c in text):
+                    missing.append(n)
+                if parts:
+                    cursor += 2
+                parts.append(text)
+                ranges.append({"page": n, "startChar": cursor, "endChar": cursor + len(text)})
+                cursor += len(text)
+            raw = "\n\n".join(parts)
+        if not raw or len(missing) == page_count:
             raise DocumentExtractionError(
                 "SCANNED_DOCUMENT",
                 "No selectable text was found in this PDF. It appears to be a scanned or image-only PDF, and OCR is not enabled in this runtime. Upload a selectable-text PDF, DOCX, or TXT file.",
@@ -176,6 +258,7 @@ def parse_pdf(file_bytes: bytes) -> ParsedDocument:
         page_count=page_count,
         was_scanned=False,
         parser_used="pymupdf",
+        page_ranges=ranges, unreadable_pages=missing, suspected_scan_pages=scans,
     )
 
 
@@ -194,6 +277,13 @@ def parse_docx(file_bytes: bytes) -> ParsedDocument:
         )
 
     try:
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
+            members = archive.infolist()
+            if ("word/document.xml" not in archive.namelist() or len(members) > 1500
+                    or sum(item.file_size for item in members) > 48 * 1024**2
+                    or any(item.flag_bits & 1 or item.filename.lower().endswith("vbaproject.bin")
+                           for item in members)):
+                raise ValueError("Invalid or oversized DOCX")
         document = docx.Document(io.BytesIO(file_bytes))
     except Exception as exc:
         msg = str(exc).lower()
@@ -207,28 +297,25 @@ def parse_docx(file_bytes: bytes) -> ParsedDocument:
             "Unable to parse the uploaded DOCX archive. Verify it is a valid .docx document.",
         ) from exc
 
-    parts: list[str] = []
-    for paragraph in document.paragraphs:
-        text = paragraph.text.strip()
-        if text:
-            parts.append(text)
+    with stage_timer("extract"):
+        parts: list[str] = []
+        from docx.table import Table
+        for block in document.iter_inner_content():
+            if not isinstance(block, Table):
+                if block.text.strip():
+                    parts.append(block.text.strip())
+                continue
+            seen = set()
+            for row in block.rows:
+                values = []
+                for cell in row.cells:
+                    if cell._tc not in seen and cell.text.strip():
+                        seen.add(cell._tc)
+                        values.append(cell.text.strip())
+                if values:
+                    parts.append(" | ".join(values))
 
-    seen_cells: set = set()
-    for table in document.tables:
-        for row in table.rows:
-            row_vals: list[str] = []
-            for cell in row.cells:
-                cell_id = cell._tc
-                if cell_id in seen_cells:
-                    continue
-                seen_cells.add(cell_id)
-                cell_text = " ".join(cell.text.split()).strip()
-                if cell_text:
-                    row_vals.append(cell_text)
-            if row_vals:
-                parts.append(" | ".join(row_vals))
-
-    raw = "\n\n".join(parts).strip()
+        raw = "\n\n".join(parts).strip()
     if not raw:
         raise DocumentExtractionError(
             "EMPTY_DOCUMENT",
@@ -238,7 +325,7 @@ def parse_docx(file_bytes: bytes) -> ParsedDocument:
     validated = validate_extracted_text(raw, source_kind="DOCX")
     return ParsedDocument(
         raw_text=validated,
-        page_count=1,
+        page_count=None,
         was_scanned=False,
         parser_used="python-docx",
     )
@@ -256,19 +343,22 @@ def parse_document(filename: str, file_bytes: bytes) -> ParsedDocument:
         if file_bytes.startswith(b"PK\x03\x04"):
             raise DocumentExtractionError("INVALID_EXTRACTED_TEXT", "A binary file cannot be uploaded as plain text.")
         encoding = "utf-16" if file_bytes.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
-        text = file_bytes.decode(encoding, errors="replace").replace("\r\n", "\n").strip()
+        with stage_timer("extract"):
+            text = file_bytes.decode(encoding, errors="replace").replace("\r\n", "\n").strip()
         validated = validate_extracted_text(text, source_kind="text")
         return ParsedDocument(
             raw_text=validated,
-            page_count=1,
+            page_count=None,
             was_scanned=False,
             parser_used="plaintext",
         )
     if ext == "pdf":
+        if file_bytes and b"%PDF-" not in file_bytes[:1024]:
+            raise DocumentExtractionError("CORRUPTED_DOCUMENT", "Expected a PDF document.")
         return parse_pdf(file_bytes)
     if ext == "docx":
         return parse_docx(file_bytes)
     raise DocumentExtractionError(
         "UNSUPPORTED_FILE_TYPE",
-        f"Unsupported file type: .{ext}",
+        "Unsupported file type.",
     )

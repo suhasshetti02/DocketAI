@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatClauseRef } from "../utils/clauseLabel";
 import { ChevronDownIcon, ScaleIcon } from "./Icons";
 import { RedlineDiffDrawer } from "./RedlineDiffDrawer";
 
@@ -26,15 +27,33 @@ const EVIDENCE_CONFIG = {
 };
 
 function getAssessmentLabel(flag) {
-  const hasEvidence = flag.evidenceStatus === "grounded" || Boolean(flag.citationText);
-  if (flag.explanationSource === "gemini") {
-    return hasEvidence
-      ? "Gemini Explanation — Grounded in Retrieved Evidence"
-      : "Gemini Explanation — Legal Evidence Unavailable";
-  }
-  return hasEvidence
-    ? "Rule-Based Assessment — Supported by Retrieved Evidence"
-    : "Rule-Based Assessment — Legal Evidence Unavailable";
+  return flag.explanationSource === "gemini"
+    ? "AI interpretation · verify independently"
+    : "Rule-based contractual assessment";
+}
+
+function ClauseFacts({ facts }) {
+  if (!facts) return null;
+  const fields = [
+    ["Amounts", facts.amounts?.map((item) => item.text)],
+    ["Deadlines", facts.deadlines], ["Durations", facts.durations],
+    ["Notice", facts.notice_days != null ? [facts.notice_days + " days"] : []],
+    ["Conditions", facts.conditions], ["Exceptions", facts.exceptions],
+    ["Clause references", facts.cross_references], ["Defined terms", facts.defined_terms],
+    ["Statutory mentions", facts.statutory_references],
+  ].filter(([, values]) => values?.length);
+  if (!fields.length && !facts.obligations?.length) return null;
+  return (
+    <details className="clause-facts">
+      <summary>Clause details · {facts.extraction_method === "gemini_structured" ? "AI extraction" : "rule extraction"}</summary>
+      {facts.obligations?.map((ob, i) => (
+        <p key={i}>{ob.actor.replaceAll("_", " ")} · <strong>{ob.modality}</strong> · {ob.action.replaceAll("_", " ")}
+          {ob.beneficiary && ob.beneficiary !== "unknown" && <> · beneficiary {ob.beneficiary.replaceAll("_", " ")}</>}
+        </p>
+      ))}
+      {fields.map(([label, values]) => <p key={label}><strong>{label}</strong> · {values.join(" · ")}</p>)}
+    </details>
+  );
 }
 
 function HighlightedText({ text, needle }) {
@@ -76,7 +95,7 @@ export default function FlagCard({
   clauseText,
   acceptedRevision,
   redlineEnabled,
-  onLocate,
+  onLocate, onAsk,
   onTrace,
   onAcceptRevision,
   onRevertRevision,
@@ -84,24 +103,25 @@ export default function FlagCard({
   const [citationOpen, setCitationOpen] = useState(false);
   const [redlineOpen, setRedlineOpen] = useState(false);
 
-  const sev = SEVERITY_CONFIG[flag.severity] || SEVERITY_CONFIG.low;
+  const inherent = flag.baseSeverity ?? flag.severity;
+  const sev = SEVERITY_CONFIG[inherent] || SEVERITY_CONFIG.low;
   const extraTypes = Array.isArray(flag.clauseTypes) ? flag.clauseTypes : [flag.clauseType];
   const hasDistinctRec =
     flag.recommendation && flag.recommendation.trim() !== (flag.explanation || "").trim();
 
   const citations = Array.isArray(flag.citations) ? flag.citations : [];
-  const topCitation = citations[0] || null;
+  const topCitation = citations.find((c) => c.nodeId === flag.citationId) ?? citations[0];
   const amendments = Array.isArray(topCitation?.amendmentNotices) ? topCitation.amendmentNotices : [];
 
   const roleAware = partyRole && partyRole !== "neutral";
   const exposure = roleAware ? EXPOSURE_CONFIG[flag.exposureStatus] : null;
-  const baseShifted = roleAware && flag.baseSeverity && flag.baseSeverity !== flag.severity;
+  const exposureLevel = flag.exposureSeverity ?? flag.severity;
   const evidence =
     EVIDENCE_CONFIG[flag.evidenceStatus] ||
-    (flag.evidenceStatus === "grounded" ? EVIDENCE_CONFIG.direct_support : EVIDENCE_CONFIG.evidence_unavailable);
+    (flag.citationText ? EVIDENCE_CONFIG.contextual_reference : EVIDENCE_CONFIG.evidence_unavailable);
 
   const canRedline =
-    redlineEnabled && (flag.severity === "high" || flag.severity === "medium") && Boolean(clauseText);
+    redlineEnabled && (inherent === "high" || inherent === "medium") && Boolean(clauseText);
   const hasClauseIndex = typeof flag.clauseIndex === "number";
 
   return (
@@ -112,10 +132,9 @@ export default function FlagCard({
       <div className="flag-card-top">
         <div className="flag-heading-group">
           {hasClauseIndex && (
-            <span className="clause-num-tag">
-              Clause {flag.clauseIndex + 1}
-              {flag.heading ? ` · ${flag.heading}` : ""}
-            </span>
+            <button type="button" className="clause-num-tag" onClick={() => onLocate(flag.clauseIndex)}>
+              {formatClauseRef({ heading: flag.heading, clauseIndex: flag.clauseIndex, pages: flag.pages })}
+            </button>
           )}
           <h4 className="flag-card-title">{flag.title}</h4>
         </div>
@@ -123,10 +142,10 @@ export default function FlagCard({
         <div className="flag-badges-group">
           <span className="stage-badge">{flag.stageName}</span>
           {exposure && <span className={`exposure-badge ${exposure.className}`}>{exposure.label}</span>}
-          <span className={`severity-badge ${sev.className}`}>{sev.badge}</span>
-          {baseShifted && (
+          <span className={`severity-badge ${sev.className}`}>Inherent · {sev.badge}</span>
+          {roleAware && (
             <span className="base-severity-note">
-              Base: {(SEVERITY_CONFIG[flag.baseSeverity]?.label || flag.baseSeverity).replace(" Risk", "")}
+              Your exposure · {exposureLevel}
             </span>
           )}
         </div>
@@ -147,7 +166,9 @@ export default function FlagCard({
         </blockquote>
       )}
 
+      <ClauseFacts facts={report.extractedSemantics?.[flag.clauseIndex]} />
       <div className="assessment-box">
+        {flag.explanationSource === "gemini" && <p>Rule finding · {flag.body}</p>}
         <div className="assessment-label">{getAssessmentLabel(flag)}</div>
         <p className="assessment-text">{flag.explanation}</p>
         {hasDistinctRec && (
@@ -175,13 +196,17 @@ export default function FlagCard({
           </div>
         )}
         <div className="meta-kv">
-          <span className="meta-k">Heuristic Rule Weight</span>
-          <span className="meta-v mono">{Math.round((flag.confidence ?? 0.5) * 100)}%</span>
+          <span className="meta-k">Rule weight · heuristic</span>
+          <span className="meta-v mono">{flag.confidence?.toFixed(2) ?? "Unknown"}</span>
         </div>
       </div>
 
+      {flag.classificationWeight != null && (
+        <p className="evidence-reason">Classification weight · {flag.classificationWeight.toFixed(2)} · Heuristic weights are not probabilities.</p>
+      )}
       <div className="evidence-row">
         <span className={`evidence-badge ${evidence.className}`}>{evidence.label}</span>
+        {flag.evidenceVerificationSource === "gemini" && <span>AI reviewed</span>}
         <RetrievalPills signals={topCitation?.retrievalSignals} />
       </div>
       {flag.evidenceReason && <p className="evidence-reason">{flag.evidenceReason}</p>}
@@ -197,7 +222,7 @@ export default function FlagCard({
             <span className="citation-toggle-left">
               <ScaleIcon size={14} />
               <span>
-                Statutory Reference: <strong>{flag.citationLabel || "Matched Statute"}</strong>
+                Retrieved statute · <strong>{flag.citationLabel || "Matched Statute"}</strong>
               </span>
               {flag.citationId && <code className="citation-id-code">{flag.citationId}</code>}
             </span>
@@ -206,9 +231,9 @@ export default function FlagCard({
             </span>
           </button>
 
-          {flag.supportingExcerpt && (
+          {flag.supportingExcerpt && flag.citationText.includes(flag.supportingExcerpt) && (
             <div className="supporting-excerpt">
-              <span className="supporting-excerpt-label">Supporting Excerpt</span>
+              <span className="supporting-excerpt-label">Exact supporting excerpt</span>
               <mark>{flag.supportingExcerpt}</mark>
             </div>
           )}
@@ -226,11 +251,27 @@ export default function FlagCard({
 
           {/* Visible when expanded, and always expanded in print output. */}
           <div className={`citation-drawer ${citationOpen ? "" : "print-only-drawer"}`}>
-            <div className="citation-quote">{flag.citationText}</div>
+            <div className="citation-quote"><HighlightedText text={flag.citationText} needle={flag.supportingExcerpt} /></div>
+            {topCitation && (
+              <div className="citation-source">
+                {topCitation.retrievalSignals?.rankingReasons?.length > 0 &&
+                  <p>Retrieval signals · {topCitation.retrievalSignals.rankingReasons.join(" · ")}</p>}
+                <strong>{topCitation.actName}</strong>
+                {topCitation.sectionNumber && <span> · Section {topCitation.sectionNumber}</span>}
+                {topCitation.sourceStart != null && <p>Source characters [{topCitation.sourceStart}, {topCitation.sourceEnd})</p>}
+                {topCitation.excerptStart != null && <p>Excerpt characters [{topCitation.excerptStart}, {topCitation.excerptEnd})</p>}
+                {Object.entries(topCitation.version ?? {}).map(([key, value]) => (
+                  <p key={key}>{key.replaceAll("_", " ")} · {String(value)}</p>
+                ))}
+                {/^https?:\/\//i.test(topCitation.sourceUrl) && (
+                  <a href={topCitation.sourceUrl} target="_blank" rel="noopener noreferrer">Open recorded source</a>
+                )}
+              </div>
+            )}
             <div className="citation-disclaimer">
               Retrieved from jurisdiction-isolated{" "}
               {(flag.citationJurisdiction || report.jurisdiction).toUpperCase()} corpus (
-              {flag.citationSource === "graph" ? "Knowledge Graph REQUIRES link" : "Scoped lexical index"}).
+              {flag.citationSource || "retrieval"}).
               Verify against official consolidated legislation before signing.
             </div>
           </div>
@@ -267,11 +308,12 @@ export default function FlagCard({
       )}
 
       {canRedline && redlineOpen && (
-        <RedlineDiffDrawer
+        <RedlineDiffDrawer onAsk={onAsk}
           flag={flag}
           clauseText={clauseText}
           scope={{
             jurisdiction: report.jurisdiction,
+            documentId: report.documentId, documentVersion: report.documentVersion,
             domain: report.domain,
             partyRole: partyRole || "neutral",
           }}

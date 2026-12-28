@@ -16,16 +16,9 @@ def _pick_citation(grounding: list[dict], preferred_id: str | None = None, *, ju
         for hit in grounding:
             if hit.get("node_id") == preferred_id:
                 return hit
-        # Provide a deterministic reference stub if not already in top-k grounding
-        return {
-            "node_id": preferred_id,
-            "section_id": preferred_id.split(":")[-1],
-            "title": preferred_id,
-            "jurisdiction": jurisdiction or preferred_id.split(":")[0],
-            "source": "symbolic",
-            "score": 1.0,
-            "text": "",
-        }
+        from app.retrieval.hybrid_retriever import statute_records
+        record = statute_records(jurisdiction).get(preferred_id)
+        return {**record, "source": "symbolic"} if record else None
     return grounding[0] if grounding else None
 
 
@@ -73,7 +66,7 @@ def evaluate_symbolic_rules(
     # --- 1. India — Restraint of Trade (ICA s.27) ---
     has_non_compete = (
         (semantics.post_termination_restraint_months or 0) > 0
-        or any(ob.action == "non_compete" and not ob.is_negated for ob in semantics.obligations)
+        or any(ob.action == "non_compete" and ob.modality == "prohibited" for ob in semantics.obligations)
     )
     if jur == "india" and has_non_compete:
         cit = _pick_citation(grounding, "india:ICA:27", jurisdiction="india")
@@ -93,8 +86,7 @@ def evaluate_symbolic_rules(
                 title="Post-termination restraint of trade (non-compete)",
                 body=(
                     f"Imposes a post-termination non-compete / restraint of trade obligation{months_note}. "
-                    "Under Section 27 of the Indian Contract Act, 1872, agreements restraining exercise of a lawful "
-                    "profession, trade, or business are generally void subject to narrow statutory exceptions."
+                    "Check the scope, duration and any applicable exceptions before relying on this restriction."
                 ),
                 confidence=0.92,
                 risk_allocation_standard="control",
@@ -117,7 +109,7 @@ def evaluate_symbolic_rules(
                 title="Exclusion of liability for death or personal injury (UCTA s.2(1))",
                 body=(
                     "Attempts to exclude or limit liability for death or personal injury caused by negligence. "
-                    "Under Section 2(1) of the Unfair Contract Terms Act 1977 (UK), such exclusions are void and unenforceable."
+                    "Confirm the scope of any applicable prohibition and exceptions."
                 ),
                 confidence=0.95,
                 risk_allocation_standard="foreseeability",
@@ -125,23 +117,22 @@ def evaluate_symbolic_rules(
                 citation=cit,
                 risk_category="statutory_compliance_concern",
                 recommendation="Explicitly carve out liability for death or personal injury caused by negligence and fraud from any exclusion or cap.",
-                evidence_status="direct_support",
+                evidence_status="contextual_reference",
                 matched_span=semantics.liability_cap_text or "Excludes liability for death or personal injury",
             )
         )
 
     # --- 3. UK — Section 21 / No-Fault Eviction (HA 1988 s.21 / RRA 2025) ---
-    refs_low = " ".join(semantics.statutory_references).lower()
     term_without_order = any(
         ob.action == "terminate_without_notice" and not ob.is_negated
         and ob.quote_span
         and any(t in ob.quote_span.lower() for t in ("section 21", "no-fault", "without court order"))
         for ob in semantics.obligations
     )
-    if jur == "uk" and dom == "rental_tenancy" and ("section 21" in refs_low or term_without_order):
+    if jur == "uk" and dom == "rental_tenancy" and term_without_order:
         cit = _pick_citation(grounding, "uk:HA1988:21", jurisdiction="uk")
         span = next(
-            (ob.quote_span for ob in semantics.obligations if ob.action == "terminate_without_notice" and ob.quote_span),
+            (ob.quote_span for ob in semantics.obligations if ob.action == "terminate_without_notice" and not ob.is_negated and ob.quote_span),
             "Section 21 / eviction without court order",
         )
         flags.append(
@@ -150,24 +141,22 @@ def evaluate_symbolic_rules(
                 severity="high",
                 title="Section 21 / no-fault eviction or termination without court order",
                 body=(
-                    "References Section 21 eviction or landlord termination without statutory ground / court order. "
-                    "Assured tenancy possession recovery requires valid statutory procedure and is amended/reformed "
-                    "by the Renters' Rights Act 2025."
+                    "The clause appears to authorize an eviction route. Check applicable notice, grounds, dates and exceptions before relying on it."
                 ),
                 confidence=0.91,
                 risk_allocation_standard="control",
                 disadvantaged_party="tenant",
                 citation=cit,
                 risk_category="statutory_compliance_concern",
-                recommendation="Align possession and notice clauses with current statutory grounds and required court-order procedures under the Housing Act 1988 as amended by the Renters' Rights Act 2025.",
-                evidence_status="partial_support",
+                recommendation="Check the applicable possession procedure and revise the notice and court-order terms with counsel.",
+                evidence_status="contextual_reference",
                 matched_span=span,
             )
         )
 
     # --- 4. Cross-Jurisdiction Semantic Predicate Rules ---
     for ob in semantics.obligations:
-        if ob.is_negated:
+        if ob.is_negated or ob.modality == "prohibited":
             continue
         if ob.action == "modify_scope" and not ob.is_mutual:
             flags.append(
@@ -187,12 +176,14 @@ def evaluate_symbolic_rules(
                 )
             )
         elif ob.action == "withhold_payment":
+            if semantics.conditions or semantics.exceptions:
+                continue
             flags.append(
                 RiskFlag(
                     clause_index=idx,
                     severity="high",
                     title="Indefinite payment withholding or forced continuation",
-                    body="Allows withholding payments or waives the service provider's right to suspend performance during billing disputes.",
+                    body="The highlighted wording may delay payment or restrict suspension of services. Check the duration and dispute conditions.",
                     confidence=0.88,
                     risk_allocation_standard="control",
                     disadvantaged_party="service provider" if ob.actor in {"client", "service_provider"} else "receiving party",
@@ -214,7 +205,7 @@ def evaluate_symbolic_rules(
                     risk_allocation_standard="control",
                     disadvantaged_party="receiving party & data principals",
                     citation=_pick_citation(grounding),
-                    risk_category="statutory_compliance_concern" if grounding else "contractual_risk",
+                    risk_category="statutory_compliance_concern",
                     recommendation="Add lawful-purpose limits, explicit notice/consent mechanics, security safeguards, and a retention/deletion schedule.",
                     evidence_status="grounded" if grounding else "evidence_unavailable",
                     matched_span=ob.quote_span,
@@ -231,7 +222,7 @@ def evaluate_symbolic_rules(
                     risk_allocation_standard="control",
                     disadvantaged_party="tenant",
                     citation=_pick_citation(grounding),
-                    risk_category="statutory_compliance_concern" if grounding else "contractual_risk",
+                    risk_category="statutory_compliance_concern",
                     recommendation="Verify mandatory landlord repairing obligations and statutory deposit protection requirements.",
                     evidence_status="grounded" if grounding else "evidence_unavailable",
                     matched_span=ob.quote_span,
@@ -251,7 +242,7 @@ def evaluate_symbolic_rules(
                 risk_allocation_standard="foreseeability",
                 disadvantaged_party="receiving party",
                 citation=_pick_citation(grounding),
-                risk_category="statutory_compliance_concern" if grounding else "contractual_risk",
+                risk_category="contractual_risk",
                 recommendation="Introduce a mutual aggregate liability cap and limit indemnity to proven fault or third-party claims.",
                 checklist_note="Provision is present, but liability is stated as unlimited or unilaterally excluded without a protective cap.",
                 evidence_status="grounded" if grounding else "evidence_unavailable",
@@ -270,7 +261,7 @@ def evaluate_symbolic_rules(
                 risk_allocation_standard="reliance",
                 disadvantaged_party="receiving party",
                 citation=_pick_citation(grounding),
-                risk_category="statutory_compliance_concern" if grounding else "contractual_risk",
+                risk_category="contractual_risk",
                 recommendation="Exclude public-domain/independently developed information and cap survival to a reasonable period (e.g., 3–5 years).",
                 evidence_status="grounded" if grounding else "evidence_unavailable",
                 matched_span=next((ob.quote_span for ob in semantics.obligations if ob.action == "keep_confidential"), None),

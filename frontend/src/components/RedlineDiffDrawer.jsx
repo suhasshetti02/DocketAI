@@ -10,6 +10,7 @@ import {
 function wordDiff(before, after) {
   const a = before.split(/(\s+)/).filter(Boolean);
   const b = after.split(/(\s+)/).filter(Boolean);
+  if (a.length * b.length > 1_000_000) return [{ op: "delete", text: before }, { op: "insert", text: after }];
   const dp = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i -= 1) {
     for (let j = b.length - 1; j >= 0; j -= 1) {
@@ -51,11 +52,13 @@ function DiffText({ tokens }) {
   );
 }
 
-export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept, onRevert, onClose }) {
+export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept, onRevert, onClose, onAsk }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [suggestion, setSuggestion] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [compareMode, setCompareMode] = useState("inline"); // "inline" | "stacked" | "side"
+  const [approved, setApproved] = useState(false);
   const [draft, setDraft] = useState("");
   const abortRef = useRef(null);
 
@@ -68,7 +71,7 @@ export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept,
     try {
       const res = await requestRedline({
         ...scope,
-        clauseIndex: flag.clauseIndex,
+        clauseIndex: flag.clauseIndex, startChar: flag.startChar, endChar: flag.endChar,
         clauseText,
         clauseType: flag.clauseType || "Unclassified",
         riskTitle: flag.title,
@@ -78,7 +81,14 @@ export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept,
       });
       if (abortRef.current !== controller) return; // superseded by a newer request
       setSuggestion(res);
-      setDraft(res.proposedText);
+      setDraft(accepted?.proposedText ?? res.proposedText);
+      if (
+        !accepted &&
+        res.proposedText?.trim() === res.originalText?.trim()
+      ) {
+        setEditing(true);
+      }
+      setApproved(false);
     } catch (err) {
       if (abortRef.current !== controller) return;
       setError(err.message || "Could not generate a redline.");
@@ -91,10 +101,17 @@ export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept,
     load();
     return () => abortRef.current?.abort();
     // Load once per mount; the drawer is remounted per flag.
+    // Note: in React 18 dev StrictMode, the intentional double-mount aborts the
+    // first in-flight request (logged by browsers as net::ERR_ABORTED); production builds execute once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const edited = suggestion && draft.trim() !== suggestion.proposedText.trim();
+  const isIdentical = Boolean(suggestion && draft.trim() === suggestion.originalText.trim());
+  const draftPlaceholders = (draft || "").match(/\[[^\]]*(?:reference|confirm|insert|tbd|amount|cap|clause|specify)[^\]]*\]/gi) || [];
+  const hasPlaceholders = draftPlaceholders.length > 0;
+  const changes = suggestion?.materialChanges;
+  const needsApproval = !isIdentical && (edited || hasPlaceholders || changes?.removed?.length > 0 || changes?.added?.length > 0);
   const tokens =
     suggestion && edited ? wordDiff(suggestion.originalText, draft) : suggestion?.diffTokens || [];
 
@@ -102,7 +119,9 @@ export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept,
     onAccept({
       clauseIndex: flag.clauseIndex,
       originalText: suggestion.originalText,
-      proposedText: draft.trim() || suggestion.proposedText,
+      proposedText: draft.trim(),
+      documentId: scope.documentId, documentVersion: scope.documentVersion,
+      approvedMaterialText: approved ? draft.trim() : null,
       startChar: flag.startChar ?? null,
       endChar: flag.endChar ?? null,
       rationale: suggestion.rationale,
@@ -138,12 +157,68 @@ export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept,
 
       {suggestion && !loading && (
         <>
-          <DiffText tokens={tokens} />
+          {isIdentical && (
+            <div className="rl-manual-banner" role="alert">
+              <strong>Manual revision required</strong>
+              <span>No safe automatic edit was generated. Edit the wording below before accepting.</span>
+            </div>
+          )}
+
+          {!isIdentical && hasPlaceholders && (
+            <div className="rl-manual-banner" role="alert">
+              <strong>Incomplete proposal — confirmation required</strong>
+              <span>
+                Contains unresolved placeholder(s): {draftPlaceholders.join(" · ")}. Replace them or acknowledge before accepting.
+              </span>
+            </div>
+          )}
+
+          <div className="rl-mode-bar" role="group" aria-label="Diff view mode">
+            <button
+              type="button"
+              className={`rl-mode-btn ${compareMode === "inline" ? "active" : ""}`}
+              onClick={() => setCompareMode("inline")}
+            >
+              Inline Diff
+            </button>
+            <button
+              type="button"
+              className={`rl-mode-btn ${compareMode === "stacked" ? "active" : ""}`}
+              onClick={() => setCompareMode("stacked")}
+            >
+              Original / Proposed
+            </button>
+          </div>
+
+          {compareMode === "inline" ? (
+            <DiffText tokens={isIdentical ? [{ op: "equal", text: suggestion.originalText }] : tokens} />
+          ) : (
+            <div className="revision-columns is-stacked">
+              <div><strong>Original</strong><p>{suggestion.originalText}</p></div>
+              <div className={isIdentical ? "is-unchanged-col" : "is-proposed-col"}>
+                <strong>{isIdentical ? "Proposed (unchanged)" : "Proposed"}</strong>
+                <p>{draft}</p>
+              </div>
+            </div>
+          )}
+          {onAsk && <button type="button" className="text-btn" onClick={() => onAsk(flag.clauseIndex)}>Ask Docket about negotiating this clause</button>}
           {edited && <div className="rl-note">Showing diff against your edited wording.</div>}
           {suggestion.rationale && (
             <p className="redline-rationale"><strong>Rationale:</strong> {suggestion.rationale}</p>
           )}
 
+          {suggestion.protectedTerms?.length > 0 && (
+            <details className="clause-facts"><summary>Protected terms</summary>
+              <p>{suggestion.protectedTerms.join(" · ")}</p>
+            </details>
+          )}
+          {suggestion.remainingRisks?.map((risk) => <p className="rl-note" key={risk}>{risk}</p>)}
+          {!edited && changes?.removed?.length > 0 && <p role="alert">Removed · {changes.removed.join(" · ")}</p>}
+          {!edited && changes?.added?.length > 0 && <p role="alert">Added · {changes.added.join(" · ")}</p>}
+          {needsApproval && (
+            <label className="rl-note"><input type="checkbox" checked={approved}
+              onChange={(e) => setApproved(e.target.checked)} /> I reviewed the diff and approve all material changes in this exact wording.</label>
+          )}
           {editing && (
             <div className="control-group">
               <label className="field-label" htmlFor={`rl-edit-${flag.id}`}>Edit Proposed Wording</label>
@@ -151,13 +226,13 @@ export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept,
                 id={`rl-edit-${flag.id}`}
                 rows={6}
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                maxLength={100000} onChange={(e) => { setApproved(false); setDraft(e.target.value); }}
               />
             </div>
           )}
 
           <div className="redline-actions">
-            <button type="button" className="primary-btn sm" onClick={accept} disabled={!draft.trim()}>
+            <button type="button" className="primary-btn sm" onClick={accept} disabled={!draft.trim() || draft.trim() === suggestion.originalText || (needsApproval && !approved)}>
               {accepted ? "Update Accepted Revision" : "Accept Revision"}
             </button>
             <button type="button" className="secondary-btn sm" onClick={() => setEditing((v) => !v)}>
@@ -168,7 +243,9 @@ export function RedlineDiffDrawer({ flag, clauseText, scope, accepted, onAccept,
               className="secondary-btn sm"
               onClick={() => {
                 onRevert(flag.clauseIndex);
+                onClose();
                 setDraft(suggestion.proposedText);
+                setApproved(false);
               }}
             >
               Reject / Revert
@@ -204,9 +281,14 @@ export function RedlineActionBar({
   isReanalyzed,
   onReanalyzed,
   onRevertOriginal,
+  onDiscard,
+  applied,
+  onApply,
 }) {
   const [busy, setBusy] = useState(null); // "reanalyze" | "export" | null
   const [error, setError] = useState(null);
+  const current = useRef(acceptedRevisions);
+  current.current = acceptedRevisions;
   const canRun = acceptedRevisions.length > 0 && Boolean(contractText);
 
   const run = async (kind, task) => {
@@ -224,7 +306,7 @@ export function RedlineActionBar({
   const reanalyze = () =>
     run("reanalyze", async () => {
       const res = await reanalyzeContract({ ...scope, contractText, acceptedRevisions });
-      onReanalyzed(res);
+      if (current.current === acceptedRevisions) onReanalyzed(res);
     });
 
   const exportDocx = () =>
@@ -243,7 +325,7 @@ export function RedlineActionBar({
       <div className="redline-bar-row">
         <div className="redline-bar-count">
           <strong>{acceptedRevisions.length}</strong>{" "}
-          accepted revision{acceptedRevisions.length === 1 ? "" : "s"}
+          {applied ? "applied" : "staged"} revision{acceptedRevisions.length === 1 ? "" : "s"}
         </div>
         <div className="redline-bar-actions">
           <button
@@ -262,6 +344,8 @@ export function RedlineActionBar({
           >
             {busy === "export" ? "Exporting…" : "Export Tracked .docx"}
           </button>
+          {isReanalyzed && !applied && <button type="button" className="primary-btn sm" onClick={onApply}>Apply preview</button>}
+          {onDiscard && <button type="button" className="secondary-btn sm" onClick={onDiscard}>Discard edits</button>}
           {isReanalyzed && (
             <button type="button" className="secondary-btn sm" onClick={onRevertOriginal}>
               Revert to Original Report
@@ -278,6 +362,40 @@ export function RedlineActionBar({
         </div>
       )}
 
+      {delta?.introduced && (
+        <div className="revision-comparison">
+          <strong>{applied ? "Applied to this session" : "What-if preview"} · original → revised</strong>
+          {delta.introduced.length > 0 && <p role="alert">New or changed risks · {delta.introduced.join(" / ")}</p>}
+          <p>Resolved or reclassified · {delta.resolved.join(" / ") || "None"}</p>
+          <p>Missing protections · {delta.missingBefore.join(", ") || "None"} → {delta.missingAfter.join(", ") || "None"}</p>
+          <p>Party exposure · high {delta.exposureBefore.high ?? 0} → {delta.exposureAfter.high ?? 0},
+            medium {delta.exposureBefore.medium ?? 0} → {delta.exposureAfter.medium ?? 0}</p>
+          {["money", "deadlines"].map((key) => (
+            <p key={key}>{key === "money" ? "Financial amounts" : "Deadlines"} ·
+              {" "}{delta[key + "Removed"].join(", ") || "—"} → {delta[key + "Added"].join(", ") || "—"}</p>
+          ))}
+          {(delta.conflictsAfter > 0 || delta.highAfter > 0 || delta.mediumAfter > 0) &&
+            <p role="alert">Unresolved findings remain. Review the revised report.</p>}
+          {delta.impactAnalysis && (
+            <details className="clause-facts">
+              <summary>Detailed impact analysis</summary>
+              <p><strong>Resolved conflicts:</strong> {delta.impactAnalysis.resolvedConflicts?.join(" · ") || "None"}</p>
+              <p><strong>Remaining conflicts:</strong> {delta.impactAnalysis.remainingConflicts?.join(" · ") || "None"}</p>
+              {delta.impactAnalysis.newConflicts?.length > 0 && (
+                <p role="alert"><strong>New conflicts introduced:</strong> {delta.impactAnalysis.newConflicts.join(" · ")}</p>
+              )}
+              {delta.impactAnalysis.removedExceptions?.length > 0 && (
+                <p role="alert"><strong>Removed exceptions:</strong> {delta.impactAnalysis.removedExceptions.join(" · ")}</p>
+              )}
+              {delta.impactAnalysis.residualRisks?.length > 0 && (
+                <p><strong>Residual risks:</strong> {delta.impactAnalysis.residualRisks.slice(0, 6).join(" · ")}</p>
+              )}
+            </details>
+          )}
+          <p>Export tracked changes before applying. Applying starts a new working version in this session.</p>
+          <p>Screening changes do not establish safety or enforceability. Renumbering may affect matching.</p>
+        </div>
+      )}
       {error && <div className="redline-error" role="alert">{error}</div>}
     </section>
   );

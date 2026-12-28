@@ -52,10 +52,24 @@ def _matches_requirement(req: str, present_types: set[str]) -> bool:
     return bool(present_types & accepted)
 
 
-def find_missing_clauses(jurisdiction: str, domain: str, present_clause_types: set[str]) -> list[str]:
-    """Return genuinely absent checklist clause categories."""
+_SERVICE_ONLY_ITEMS: set[str] = {"Scope of Services", "Payment Terms"}
+
+
+def find_missing_clauses(
+    jurisdiction: str,
+    domain: str,
+    present_clause_types: set[str],
+    *,
+    is_standalone_nda: bool = False,
+) -> list[str]:
+    """Return genuinely absent applicable checklist clause categories."""
     required = load_checklist(jurisdiction, domain)
-    return [req for req in required if not _matches_requirement(req, present_clause_types)]
+    return [
+        req
+        for req in required
+        if not (is_standalone_nda and req in _SERVICE_ONLY_ITEMS)
+        and not _matches_requirement(req, present_clause_types)
+    ]
 
 
 def analyze_checklist_coverage(
@@ -63,13 +77,26 @@ def analyze_checklist_coverage(
     domain: str,
     present_clause_types: set[str],
     flags: list[dict],
+    *,
+    is_standalone_nda: bool = False,
 ) -> dict:
-    """Distinguish present balanced, present risky (e.g. uncapped liability), and absent checklist items."""
+    """Distinguish present_adequate, present_risky, missing, uncertain, and not_applicable items."""
     required = load_checklist(jurisdiction, domain)
     present_items: list[dict] = []
     missing_items: list[dict] = []
+    not_applicable_items: list[dict] = []
 
     for req in required:
+        if is_standalone_nda and req in _SERVICE_ONLY_ITEMS and not _matches_requirement(req, present_clause_types):
+            not_applicable_items.append(
+                {
+                    "item": req,
+                    "status": "not_applicable",
+                    "note": "Not applicable to a standalone NDA without service delivery or fee obligations.",
+                }
+            )
+            continue
+
         accepted = _CHECKLIST_SYNONYMS.get(req, {req})
         matched = bool(present_clause_types & accepted)
         if not matched:
@@ -93,7 +120,7 @@ def analyze_checklist_coverage(
             for f in flags
             if set(f.get("clause_types") or [f.get("clause_type")]) & accepted
         ]
-        severe = [f for f in matching_flags if f.get("severity") in {"high", "medium"}]
+        severe = [f for f in matching_flags if f.get("base_severity", f.get("severity")) in {"high", "medium"}]
         if severe:
             note = severe[0].get("checklist_note") or (
                 "Clause is present in the agreement, but flagged provisions create material exposure."
@@ -101,6 +128,9 @@ def analyze_checklist_coverage(
             present_items.append(
                 {"item": req, "status": "present_risky", "note": note}
             )
+        elif not matching_flags or any(f.get("severity") == "uncertain" for f in matching_flags):
+            present_items.append({"item": req, "status": "uncertain",
+                                  "note": "Possible coverage. The operative obligation could not be established."})
         else:
             present_items.append(
                 {"item": req, "status": "present", "note": "Detected in contract text."}
@@ -109,4 +139,5 @@ def analyze_checklist_coverage(
     return {
         "present": present_items,
         "missing": missing_items,
+        "notApplicable": not_applicable_items,
     }

@@ -2204,6 +2204,8 @@ mark.matched-span {
   background: #fee2e2;
   color: var(--risk-high-ink);
   text-decoration: line-through;
+  padding: 0 2px;
+  border-radius: 2px;
 }
 
 .rl-ins {
@@ -2211,6 +2213,17 @@ mark.matched-span {
   color: #065f46;
   text-decoration: none;
   font-weight: 500;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.rl-del + .rl-ins,
+.rl-ins + .rl-del {
+  margin-left: 4px;
+}
+
+.print-executive-summary {
+  display: none;
 }
 
 .redline-rationale,
@@ -2701,6 +2714,22 @@ mark.matched-span {
 
   .report-header {
     flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    height: auto;
+    min-height: 0;
+    gap: 12px;
+  }
+
+  .report-header > div {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  .report-actions-group {
+    width: 100%;
+    flex: 0 0 auto;
   }
 
   .kpi-grid {
@@ -2778,6 +2807,109 @@ mark.matched-span {
     break-inside: avoid;
     page-break-inside: avoid;
     box-shadow: none !important;
+  }
+
+  .print-executive .findings-view,
+  .print-executive .checklist-panel,
+  .print-executive .kpi-grid,
+  .print-executive .warnings-stack,
+  .print-executive .extracted-preview-card,
+  .print-executive .exposure-line {
+    display: none !important;
+  }
+
+  .print-executive .print-executive-summary {
+    display: block !important;
+    font-size: 9.2pt;
+    line-height: 1.38;
+    color: #0f172a;
+  }
+
+  .exec-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 7px 10px;
+    margin-bottom: 12px;
+    font-size: 8.8pt;
+  }
+
+  .exec-section-title {
+    margin: 12px 0 6px;
+    font-size: 11pt;
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 3px;
+    break-after: avoid;
+  }
+
+  .exec-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .exec-card {
+    border: 1px solid #cbd5e1;
+    border-left: 3px solid #64748b;
+    border-radius: 4px;
+    padding: 7px 10px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .exec-card.exec-high { border-left-color: #b91c1c; }
+  .exec-card.exec-medium { border-left-color: #b45309; }
+  .exec-card.exec-conflict { border-left-color: #6d28d9; }
+
+  .exec-card-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 3px;
+    font-size: 9.4pt;
+  }
+
+  .exec-sev {
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #334155;
+    white-space: nowrap;
+  }
+
+  .exec-excerpt {
+    margin: 2px 0 4px;
+    color: #334155;
+    font-style: italic;
+    font-size: 8.7pt;
+  }
+
+  .exec-action,
+  .exec-statute,
+  .exec-missing,
+  .exec-empty {
+    margin: 2px 0;
+    font-size: 8.7pt;
+  }
+
+  .exec-ev {
+    font-size: 7.8pt;
+    font-weight: 600;
+    color: #0f766e;
+    text-transform: capitalize;
+  }
+
+  .print-executive .advisory-footer {
+    margin-top: 10px !important;
+    padding: 6px 10px !important;
+    font-size: 7.6pt !important;
+    page-break-before: avoid !important;
+    break-before: avoid !important;
   }
 
   .print-only-header {
@@ -2887,3 +3019,27 @@ mark.matched-span {
     font-size: 9pt !important;
   }
 }
+.processing-policy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  padding: 7px 16px;
+  font-size: 13px;
+  background: #e8f5f2;
+  color: #154d49;
+}
+.processing-policy input { vertical-align: middle; margin-right: 6px; }
+
+button.clause-num-tag, .clause-facts summary { cursor: pointer; }
+button.clause-num-tag:hover { text-decoration: underline; }
+.clause-facts, .citation-source { font-size: .84rem; line-height: 1.55; overflow-wrap: anywhere; margin: .6rem 0; }
+.clause-facts p, .citation-source p { margin: .25rem 0; }
+.citation-quote, .supporting-excerpt mark { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.kg-toolbar select { max-width: 15rem; padding: .45rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+.kg-inspector-links summary { cursor: pointer; overflow-wrap: anywhere; }
+.kg-inspector-links details p, .revision-comparison { overflow-wrap: anywhere; font-size: .83rem; line-height: 1.5; }
+.revision-comparison { margin-top: .7rem; padding: .8rem; background: #f8fafc; color: #334155; }
+.revision-comparison [role="alert"] { color: #9f321b; font-weight: 600; }

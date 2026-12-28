@@ -1,18 +1,16 @@
 # Core API for the deterministic local baseline
-fastapi==0.115.0
-uvicorn[standard]==0.30.6
-pydantic==2.9.2
-python-multipart==0.0.9
+fastapi==0.168.5
+uvicorn==0.58.0
+pydantic==2.14.4
+python-multipart==0.0.37
 
 # Parsing and ingestion
-pdfplumber==0.11.4
 PyMuPDF==1.24.10
 python-docx==1.1.2
-pytesseract==0.3.13
 
-# Optional Gemini / model integration
+# Gemini SDK (optional at runtime, no credentials required)
 python-dotenv==1.0.1
-google-genai>=3.12.0
+google-genai==3.12.0
 
 # Legal graph & hybrid retrieval (BM25 + FAISS + NetworkX)
 networkx==3.3
@@ -22,14 +20,4 @@ faiss-cpu>=1.8.0
 
 # Dev / test
 pytest==8.3.3
-
-# Optional model-heavy packages intentionally left out of the default startup path
-# because the project currently runs with keyword-based fallback classification and
-# deterministic rule-based scoring. Add them only when you are ready to run the
-# full model-backed pipeline.
-# spacy==3.7.6
-# transformers==4.44.2
-# torch==2.4.1
-# scikit-learn==1.5.2
-# sentence-transformers==3.1.1
-# mlflow==2.16.2
+requests>=2.31  # live API harness and checkpoint regression test

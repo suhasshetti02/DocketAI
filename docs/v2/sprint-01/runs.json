@@ -1,0 +1,88 @@
+{
+  "old_pairs": {
+    "exit": 0,
+    "seconds": 25.695,
+    "free_ram": 1175093248,
+    "free_disk": 6546391040
+  },
+  "new_pairs": {
+    "exit": 0,
+    "seconds": 7.101,
+    "free_ram": 856133632,
+    "free_disk": 6546386944
+  },
+  "vitest": {
+    "exit": 0,
+    "seconds": 9.513,
+    "free_ram": 1372491776,
+    "free_disk": 6546386944,
+    "summary": "10 passed (10)"
+  },
+  "evaluation": {
+    "exit": 0,
+    "seconds": 7.379,
+    "free_ram": 1288957952,
+    "free_disk": 6546386944
+  },
+  "ablation": {
+    "exit": 0,
+    "seconds": 2.966,
+    "free_ram": 1302327296,
+    "free_disk": 6546386944
+  },
+  "after": {
+    "exit": 0,
+    "seconds": 183.292,
+    "free_ram": 1051721728,
+    "free_disk": 6546190336
+  },
+  "build": {
+    "exit": 0,
+    "seconds": 13.247,
+    "free_ram": 867770368,
+    "free_disk": 6546186240
+  },
+  "api1": {
+    "exit": 0,
+    "seconds": 30.212,
+    "free_ram": 554467328,
+    "free_disk": 6546182144
+  },
+  "api2": {
+    "exit": 0,
+    "seconds": 25.164,
+    "free_ram": 1102413824,
+    "free_disk": 6546182144
+  },
+  "api3": {
+    "exit": 0,
+    "seconds": 19.072,
+    "free_ram": 1109401600,
+    "free_disk": 6546182144
+  },
+  "chrome": {
+    "exit": 0,
+    "seconds": 47.256,
+    "free_ram": 1260593152,
+    "free_disk": 6546120704
+  },
+  "pytest_initial": {
+    "exit": 1,
+    "seconds": 35.154,
+    "free_ram": 1480630272,
+    "free_disk": 6546386944
+  },
+  "pytest": {
+    "seconds": 52.078,
+    "summary": "============================ 213 passed in 50.58s =============================",
+    "free_ram": 1029435392,
+    "free_disk": 6546116608,
+    "exit": 0
+  },
+  "reference_api": {
+    "exit": 0,
+    "seconds": 70.69,
+    "free_ram": 1672912896,
+    "free_disk": 6546391040
+  }
+}

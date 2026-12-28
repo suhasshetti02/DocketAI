@@ -1,10 +1,65 @@
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+const explicitApiBase = import.meta.env.VITE_API_BASE_URL;
+let resolvedApiBase = "";
+if (explicitApiBase) {
+  const api = new URL(explicitApiBase);
+  if (api.username || api.password || api.search || api.hash ||
+      !(api.protocol === "https:" || (api.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(api.hostname)))) {
+    throw new Error("Configure an HTTPS or loopback API URL.");
+  }
+  resolvedApiBase = api.href.replace(/\/$/, "");
+} else if (!import.meta.env.DEV) {
+  resolvedApiBase = "http://127.0.0.1:8000";
+}
+export const API_BASE_URL = resolvedApiBase;
+
+// Session-only preference. Each request still needs its own confirmation.
+let askForCloud = false;
+
+export function setCloudPrompts(enabled) {
+  askForCloud = enabled === true;
+}
+
+const sessions = new WeakMap();
+function newSession() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), v => v.toString(16).padStart(2, "0")).join("");
+}
+
+export async function askDocket({ report, question, focus, history = [], activePerspective = null, signal }) {
+  const session = sessions.get(report);
+  if (!session) throw new Error("Analyze the document again to start a conversation.");
+  const { documentId, documentVersion } = report;
+  const trimmedHistory = Array.isArray(history)
+    ? history.slice(-6).map((h) => ({
+        intent: typeof h?.intent === "string" ? h.intent : null,
+        focus: Array.isArray(h?.focus) ? h.focus.filter((n) => Number.isInteger(n)).slice(0, 6) : [],
+        perspective: typeof h?.perspective === "string" ? h.perspective : null,
+      }))
+    : [];
+  const data = await postJson(
+    "/api/ask",
+    { documentId, documentVersion, question, focus, history: trimmedHistory, activePerspective },
+    { session, signal, label: "Ask Docket", timeoutMs: 18000 }
+  );
+  if (data.documentVersion !== documentVersion) throw new Error("This answer belongs to another version.");
+  return data;
+}
+
+function processingHeaders(ask = false) {
+  if (!askForCloud) return {};
+  const consent = window.confirm(
+    ask ? "Send your question and up to three short contract excerpts to Google Gemini for source selection? Cancel keeps this question local." : "Allow Google Gemini for this request? Contract clauses, party details, draft or revision text, findings and legal passages may leave this backend. Provider charges may apply. Cancel keeps processing local."
+  );
+  window.dispatchEvent(new CustomEvent("docket-processing", { detail: consent }));
+  return consent ? { "X-Docket-Processing": "cloud" } : {};
+}
 
 const REQUEST_TIMEOUT_MS = 90000;
-const HEALTH_TIMEOUT_MS = 2500;
+const HEALTH_TIMEOUT_MS = 10000;
 
 function formatApiError(status, detail) {
+  if (Array.isArray(detail?.revisionOutcomes)) {
+    return detail.revisionOutcomes.map((r) => "Edit " + (r.revision + 1) + " · " + r.reason).join(" / ");
+  }
   const raw = typeof detail === "string" ? detail : "";
   const stripped = raw.includes(": ") ? raw.split(": ", 2)[1] : raw;
   if (raw.startsWith("UNSUPPORTED_COMBINATION")) {
@@ -98,6 +153,11 @@ export async function checkHealth() {
     const data = await res.json();
     return {
       ok: data?.status === "ok",
+      processingMode: data?.processingMode,
+      ready: data?.ready,
+      regions: data?.regions,
+      providerStatus: data?.providerStatus,
+      cloudAvailable: data?.cloudAvailable === true,
       latencyMs: Math.round(performance.now() - startedAt),
     };
   } catch {
@@ -108,6 +168,7 @@ export async function checkHealth() {
 }
 
 export async function analyzeContract({ jurisdiction, domain, partyRole = "neutral", file, signal }) {
+  const session = newSession();
   const form = new FormData();
   form.append("jurisdiction", jurisdiction);
   form.append("domain", domain);
@@ -118,6 +179,7 @@ export async function analyzeContract({ jurisdiction, domain, partyRole = "neutr
   try {
     const res = await fetch(`${API_BASE_URL}/api/check`, {
       method: "POST",
+      headers: { ...processingHeaders(), "X-Docket-Session": session },
       body: form,
       signal: timed.signal,
     });
@@ -126,6 +188,7 @@ export async function analyzeContract({ jurisdiction, domain, partyRole = "neutr
     }
     const report = await res.json().catch(() => null);
     if (!validReport(report)) throw new Error("The backend returned an invalid analysis report.");
+    sessions.set(report, session);
     return report;
   } catch (err) {
     if (err?.name === "AbortError") {
@@ -135,7 +198,7 @@ export async function analyzeContract({ jurisdiction, domain, partyRole = "neutr
       throw new Error("Analysis request timed out after 90 seconds. Check backend status and try again.");
     }
     if (err instanceof TypeError) {
-      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL}. Confirm the FastAPI server is running.`);
+      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. Confirm the FastAPI server is running.`);
     }
     throw err;
   } finally {
@@ -144,11 +207,12 @@ export async function analyzeContract({ jurisdiction, domain, partyRole = "neutr
 }
 
 export async function generateDraft({ jurisdiction, domain, partyRole = "neutral", answers, signal }) {
+  const session = newSession();
   const timed = buildTimedSignal(signal, REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(`${API_BASE_URL}/api/draft`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...processingHeaders(), "X-Docket-Session": session },
       body: JSON.stringify({ jurisdiction, domain, party_role: partyRole, answers }),
       signal: timed.signal,
     });
@@ -159,6 +223,7 @@ export async function generateDraft({ jurisdiction, domain, partyRole = "neutral
     if (typeof draft?.draftText !== "string" || !validReport(draft.report)) {
       throw new Error("The backend returned an invalid draft response.");
     }
+    sessions.set(draft.report, session);
     return draft;
   } catch (err) {
     if (err?.name === "AbortError") {
@@ -168,7 +233,7 @@ export async function generateDraft({ jurisdiction, domain, partyRole = "neutral
       throw new Error("Draft request timed out after 90 seconds. Check backend status and try again.");
     }
     if (err instanceof TypeError) {
-      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL}. Confirm the FastAPI server is running.`);
+      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. Confirm the FastAPI server is running.`);
     }
     throw err;
   } finally {
@@ -177,12 +242,12 @@ export async function generateDraft({ jurisdiction, domain, partyRole = "neutral
 }
 
 /** Shared JSON POST helper for the redline endpoints. */
-async function postJson(path, payload, { signal, timeoutMs = REQUEST_TIMEOUT_MS, label, asBlob = false }) {
+async function postJson(path, payload, { signal, timeoutMs = REQUEST_TIMEOUT_MS, label, session, asBlob = false }) {
   const timed = buildTimedSignal(signal, timeoutMs);
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(asBlob ? {} : processingHeaders(path === "/api/ask")), ...(session ? { "X-Docket-Session": session } : {}) },
       body: JSON.stringify(payload),
       signal: timed.signal,
     });
@@ -192,7 +257,7 @@ async function postJson(path, payload, { signal, timeoutMs = REQUEST_TIMEOUT_MS,
     if (err?.name === "AbortError") throw new Error(`${label} cancelled.`);
     if (err?.name === "TimeoutError") throw new Error(`${label} timed out. Check backend status and try again.`);
     if (err instanceof TypeError) {
-      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL}. Confirm the FastAPI server is running.`);
+      throw new Error(`Cannot reach Docket backend at ${API_BASE_URL || "local proxy"}. Confirm the FastAPI server is running.`);
     }
     throw err;
   } finally {
@@ -208,6 +273,7 @@ export async function requestRedline({
   clauseText,
   clauseType,
   riskTitle,
+  documentId, documentVersion, startChar, endChar,
   recommendation = "",
   citation = null,
   signal,
@@ -222,6 +288,7 @@ export async function requestRedline({
       clause_text: clauseText,
       clause_type: clauseType,
       risk_title: riskTitle,
+      document_id: documentId, document_version: documentVersion, start_char: startChar, end_char: endChar,
       recommendation,
       citation,
     },
@@ -241,6 +308,7 @@ export async function reanalyzeContract({
   acceptedRevisions,
   signal,
 }) {
+  const session = newSession();
   const data = await postJson(
     "/api/reanalyze",
     {
@@ -250,11 +318,12 @@ export async function reanalyzeContract({
       contract_text: contractText,
       accepted_revisions: acceptedRevisions,
     },
-    { signal, label: "Re-analysis" }
+    { session, signal, label: "Re-analysis" }
   );
   if (!validReport(data?.report) || typeof data.revisedText !== "string") {
     throw new Error("The backend returned an invalid re-analysis response.");
   }
+  sessions.set(data.report, session);
   return data;
 }
 

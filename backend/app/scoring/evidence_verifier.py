@@ -9,6 +9,7 @@ Distinguishes:
   - evidence_unavailable
 """
 import re
+from functools import lru_cache
 from dataclasses import dataclass
 from typing import Literal
 
@@ -40,8 +41,6 @@ _CONCEPT_CLUSTERS: dict[str, tuple[str, ...]] = {
     "deposit_rent_repair": ("deposit", "scheme", "custodial", "insurance", "rent", "repair", "structural", "habitation", "sub-let", "sublet", "evict"),
 }
 
-_WINDOW_SPLIT_RE = re.compile(r"(?<=[.;])\s+|\n+")
-
 
 @dataclass
 class EvidenceVerification:
@@ -52,151 +51,127 @@ class EvidenceVerification:
     best_citation: dict | None
 
 
-def _split_passage_windows(text: str, max_chars: int = 350) -> list[str]:
-    """Break a statutory passage into sentence/subsection windows capped around max_chars."""
-    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
-    if not cleaned:
-        return []
-    if len(cleaned) <= max_chars:
-        return [cleaned]
-
-    raw_parts = [p.strip() for p in _WINDOW_SPLIT_RE.split(cleaned) if p.strip()]
-    windows: list[str] = []
-    buf = ""
-    for part in raw_parts:
-        if len(part) > max_chars:
-            if buf:
-                windows.append(buf)
-                buf = ""
-            windows.append(part[: max_chars - 3].rsplit(" ", 1)[0] + "...")
-            continue
-        candidate = f"{buf} {part}".strip() if buf else part
-        if len(candidate) <= max_chars:
-            buf = candidate
-        else:
-            if buf:
-                windows.append(buf)
-            buf = part
-    if buf:
-        windows.append(buf)
-    return windows or [cleaned[:max_chars]]
+def _split_passage_windows(text: str, max_chars: int = 420) -> list[str]:
+    """Keep contiguous source slices, including internal line breaks."""
+    windows = []
+    start = 0
+    while start < len(text):
+        end = min(start + max_chars, len(text))
+        if end < len(text):
+            end = max(text.rfind(". ", start, end), text.rfind(".\n", start, end),
+                      text.rfind(";\n", start, end)) + 1
+            if end <= start:
+                end = start + max_chars
+        window = text[start:end].strip()
+        if window:
+            windows.append(window)
+        start = end
+    return windows
 
 
-def _concept_overlap(query_low: str, passage_low: str) -> tuple[int, list[str]]:
+def _concept_counts(text: str) -> tuple[int, ...]:
+    return tuple(sum(c in text for c in cues) for cues in _CONCEPT_CLUSTERS.values())
+
+
+@lru_cache(maxsize=128)
+def _statutory_windows(title: str, body: str):
+    """Cache only corpus-derived facts. Changed statute content gets a new key."""
+    windows = []
+    for window in _split_passage_windows(body):
+        low = " ".join(window.lower().split())
+        scope = title.lower() + " " + low
+        actors = frozenset(_ACTORS.findall(scope))
+        windows.append((window, frozenset(_content_tokens(low)), _concept_counts(low),
+                        low, actors, "criminal" in scope))
+    return tuple(windows)
+
+
+def _concept_overlap(query_counts, passage_counts) -> tuple[int, list[str]]:
     matched_clusters: list[str] = []
     shared_hits = 0
-    for name, cues in _CONCEPT_CLUSTERS.items():
-        q_has = sum(1 for c in cues if c in query_low)
-        p_has = sum(1 for c in cues if c in passage_low)
+    for name, q_has, p_has in zip(_CONCEPT_CLUSTERS, query_counts, passage_counts):
         if q_has > 0 and p_has > 0:
             matched_clusters.append(name)
             shared_hits += min(q_has, p_has)
     return shared_hits, matched_clusters
 
 
-def _deterministic_verify(risk_flag, grounding: list[dict], clause_text: str) -> EvidenceVerification:
-    if not grounding:
-        return EvidenceVerification(
-            status="evidence_unavailable",
-            supporting_excerpt=None,
-            reason="No jurisdiction-scoped statutory provision was retrieved for this finding.",
-            verification_source="deterministic",
-            best_citation=None,
-        )
-
-    focus_text = (
-        f"{getattr(risk_flag, 'title', '')} "
-        f"{getattr(risk_flag, 'body', '')} "
-        f"{getattr(risk_flag, 'matched_span', None) or clause_text or ''}"
-    ).strip()
-    focus_low = focus_text.lower()
-    focus_tokens = _content_tokens(focus_text)
-
-    best_score = -1.0
-    best_cand: dict | None = None
-    best_window: str | None = None
-    best_tok_overlap = 0
-    best_concept_hits = 0
-    best_clusters: list[str] = []
-
-    for rank_idx, item in enumerate(grounding):
-        title = str(item.get("title") or "")
-        body = str(item.get("text") or "")
-        signals = item.get("retrieval_signals") or {}
-        multi_stream = sum(
-            1 for k in ("graphRank", "bm25Rank", "vectorRank") if signals.get(k) is not None
-        )
-        source_bonus = 0.25 if multi_stream >= 2 else (0.12 if signals.get("graphRank") == 1 else 0.0)
-        rank_bonus = max(0.0, 0.08 - 0.02 * rank_idx)
-
-        windows = _split_passage_windows(body) or [title]
-        for win in windows:
-            win_low = f"{title} {win}".lower()
-            tok_overlap = len(focus_tokens & _content_tokens(win_low))
-            tok_ratio = tok_overlap / max(len(focus_tokens), 1)
-            concept_hits, clusters = _concept_overlap(focus_low, win_low)
-            total = (tok_ratio * 1.4) + (concept_hits * 0.35) + source_bonus + rank_bonus
-            if total > best_score:
-                best_score = total
-                best_cand = item
-                best_window = win
-                best_tok_overlap = tok_overlap
-                best_concept_hits = concept_hits
-                best_clusters = clusters
-
-    if best_cand is None:
-        return EvidenceVerification(
-            status="insufficient_evidence",
-            supporting_excerpt=None,
-            reason="Retrieved candidates contained no readable statutory text.",
-            verification_source="deterministic",
-            best_citation=None,
-        )
-
-    signals = best_cand.get("retrieval_signals") or {}
-    multi_stream = sum(
-        1 for k in ("graphRank", "bm25Rank", "vectorRank") if signals.get(k) is not None
-    )
-    has_graph = signals.get("graphRank") is not None or best_cand.get("source") in {"graph", "hybrid"}
-    title_label = best_cand.get("title") or best_cand.get("node_id") or "Retrieved statute"
-
-    if best_concept_hits >= 2 and (multi_stream >= 2 or best_tok_overlap >= 4):
-        status: VerificationStatus = "direct_support"
-        reason = (
-            f"{title_label} directly addresses the core legal concept(s) "
-            f"({', '.join(best_clusters)}) with strong lexical and retrieval alignment."
-        )
-    elif (best_concept_hits >= 1 and (best_tok_overlap >= 2 or has_graph)) or (multi_stream >= 2 and best_tok_overlap >= 2):
-        status = "partial_support"
-        reason = (
-            f"{title_label} addresses relevant statutory obligations related to this finding, "
-            "though specific commercial terms require human review."
-        )
-    elif best_concept_hits >= 1 or has_graph or best_tok_overlap >= 1:
-        status = "contextual_reference"
-        reason = (
-            f"{title_label} provides general statutory context for this clause category "
-            "rather than directly establishing whether the specific term is unlawful."
-        )
-    else:
-        status = "insufficient_evidence"
-        reason = (
-            f"Retrieved passage ({title_label}) shows weak lexical and conceptual overlap "
-            "with this specific finding; treat as unverified."
-        )
-
-    return EvidenceVerification(
-        status=status,
-        supporting_excerpt=best_window,
-        reason=reason,
-        verification_source="deterministic",
-        best_citation=best_cand,
-    )
+_TIERS = ("insufficient_evidence", "contextual_reference", "partial_support", "direct_support")
+_QUALIFIER = re.compile(r"\b(?:unless|except|subject to|provided that|only if|notwithstanding|if|excluding|save for)\b")
+_ACTORS = re.compile(r"\b(?:agent|employer|landlord|tenant|consumer|trader|employee|data fiduciary|principal|surety)\b")
+_REASONS = (
+    "No applicable duty was established for this finding. Review the contract independently.",
+    "Related statutory context only. The actor, scope or operative rule has not been established.",
+    "The passage addresses part of the issue. Check the actual parties, limits and exceptions before relying on it.",
+    "The passage expressly restricts the identified exclusion for negligence. Confirm applicability to these parties and any exceptions.",
+)
 
 
-def verify_evidence(risk_flag, grounding: list[dict], clause_text: str) -> EvidenceVerification:
-    """Verify retrieved statutory passages against the specific risk finding."""
-    base = _deterministic_verify(risk_flag, grounding, clause_text)
+def _support(title, clause, passage, mismatched, jurisdiction, related):
+    # Conflicting roles and special predicates cannot be supplied by retrieval rank.
+    if mismatched:
+        return 1 if related else 0
+    if "death" in title or "personal injury" in title:
+        harm = next((h for h in ("personal injury", "death") if h in clause and h in passage), None)
+        if harm and "liability" in passage and "negligence" in passage:
+            exclusion = re.search(r"\b(?:supplier|party|provider|company|contractor|landlord|tenant|client|trader|person)\s+(?:(?:may|shall|will)\s+)?(?:exclude|restrict|limit)s?\b", clause)
+            restriction = re.search(r"\b(?:a |any )?person (?:cannot|must not|shall not) [^.;]{0,155}exclude[^.;]{0,42}liability for [^.;]{0,55}resulting from negligence\b", passage)
+            if (jurisdiction == "uk" and exclusion and restriction
+                    and re.search(r"(?:death|personal injury) (?:caused by|resulting from|due to) negligence", clause)
+                    and not _QUALIFIER.search(clause + " " + passage)
+                    and not re.search(r"\b(?:no|not|never|neither|without)\b", clause)):
+                return 3
+            return 2
+    if "indemn" in title and "indemn" in clause and "indemn" in passage:
+        if re.search(r"promise\w* to save|bound to indemnify|shall indemnify", passage) and "loss" in passage:
+            return 2
+    if ("restraint" in title or "non-compete" in title) and "restrain" in passage and "business" in passage and "void" in passage:
+        return 2
+    if ("deposit" in title and "deposit" in clause and "deposit" in passage
+            and "scheme" in passage and re.search(r"\b(?:shall|must|required)\b", passage)):
+        return 2
+    return 1 if related else 0
+
+
+def _deterministic_verify(risk_flag, grounding, clause_text, jurisdiction=None):
+    title = risk_flag.title.lower()
+    clause = " ".join(clause_text.lower().split())
+    focus = title + " " + (risk_flag.matched_span or clause).lower()
+    parties = set(_ACTORS.findall(clause))
+    concepts = _concept_counts(focus)
+    tokens = _content_tokens(focus)
+    best = None
+    for item in grounding:
+        key = item.get("node_id") or ""
+        region = item.get("jurisdiction") or key.partition(":")[0]
+        if (jurisdiction and region != jurisdiction) or (":" in key and not key.startswith(region + ":")):
+            continue
+        name = item.get("title") or ""
+        body = item.get("text") or ""
+        for window, words, counts, passage, actors, criminal in _statutory_windows(name, body):
+            overlap = len(words & tokens)
+            shared, _ = _concept_overlap(concepts, counts)
+            mismatched = not actors.issubset(parties) or (criminal and "criminal" not in clause)
+            related = shared or overlap or (item.get("retrieval_signals") or {}).get("graphRank")
+            tier = _support(title, clause, passage, mismatched, region, related)
+            if tier >= 2 and re.search(r"\b(?:shall not|must not|may not|never|does not|no duty to)\b", clause):
+                tier = 1
+            if item.get("amendment_notices") or not region or not key or not item.get("jurisdiction"):
+                tier = min(tier, 2)
+            rank = (tier, shared, overlap)
+            if best is None or rank > best[0]:
+                best = (rank, item, window)
+    if best is None:
+        return EvidenceVerification("evidence_unavailable", None,
+            "No readable source record was available in this jurisdiction.", "deterministic", None)
+    (tier, _, _), item, window = best
+    return EvidenceVerification(_TIERS[tier], window if tier >= 2 else None,
+                                _REASONS[tier], "deterministic", item)
+
+
+def verify_evidence(risk_flag, grounding: list[dict], clause_text: str, *, jurisdiction=None) -> EvidenceVerification:
+    """Optional AI can question, but cannot strengthen or replace source evidence."""
+    base = _deterministic_verify(risk_flag, grounding, clause_text, jurisdiction)
     if base.status == "evidence_unavailable" or base.best_citation is None:
         return base
 
@@ -233,12 +208,12 @@ def verify_evidence(risk_flag, grounding: list[dict], clause_text: str) -> Evide
     if llm_status not in _VALID_LLM_STATUSES:
         return base
 
-    llm_excerpt = str(llm_res.get("supporting_excerpt") or base.supporting_excerpt or "").strip() or None
-    llm_reason = str(llm_res.get("reason") or base.reason).strip() or base.reason
+    if _TIERS.index(llm_status) > _TIERS.index(base.status):
+        return base
     return EvidenceVerification(
-        status=llm_status,  # type: ignore[arg-type]
-        supporting_excerpt=llm_excerpt,
-        reason=llm_reason,
+        status=llm_status,
+        supporting_excerpt=base.supporting_excerpt if llm_status in _TIERS[2:] else None,
+        reason=_REASONS[_TIERS.index(llm_status)],
         verification_source="gemini",
         best_citation=base.best_citation,
     )

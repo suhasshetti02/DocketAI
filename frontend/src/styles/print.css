@@ -1,0 +1,412 @@
+/* ============================================================================
+ * Dedicated A4 Print-Only Layouts — Always White Paper, Crisp Dark Ink
+ * Independent of light/dark theme, viewport size, or UI filters.
+ * ============================================================================ */
+
+.dk-print-doc {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 13mm 16mm 13mm;
+    background: #ffffff;
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: 'Geist', 'Segoe UI', sans-serif;
+      font-size: 7.5pt;
+      color: #64748b;
+    }
+  }
+
+  html,
+  html.dark,
+  body,
+  #root,
+  .app-frame,
+  .workspace-container,
+  .dk-report-stage,
+  .draft-results-stack,
+  .wb-shell {
+    color-scheme: light !important;
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #111827 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+
+  /* Hide interactive application chrome & legacy duplicated print blocks */
+  .top-bar,
+  .no-print,
+  .report-header,
+  .subview-tabs,
+  .draft-document-card,
+  .draft-audit-combined .print-only-header,
+  .draft-audit-combined .print-executive-summary,
+  .print-only-header,
+  .print-executive-summary,
+  .dk-toast {
+    display: none !important;
+  }
+
+  /* Never print components belonging to an inactive/hidden workspace tab */
+  [hidden],
+  [hidden] .dk-print-doc,
+  [hidden] > .dk-print-doc {
+    display: none !important;
+  }
+
+  /* Render only the active dedicated print component */
+  .dk-print-doc {
+    display: block !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.48;
+  }
+
+  /* ---- Generated Agreement PDF ---- */
+  .dk-pr-agreement-head {
+    border-bottom: 1.5pt solid #111827;
+    padding-bottom: 10pt;
+    margin-bottom: 14pt;
+    break-after: avoid;
+  }
+  .dk-pr-kicker {
+    font-size: 8pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #4b5563;
+    margin-bottom: 4pt;
+  }
+  .dk-pr-agreement-title {
+    margin: 0 0 6pt;
+    font-family: 'Newsreader', 'Georgia', serif;
+    font-size: 20pt;
+    font-weight: 600;
+    color: #111827;
+    line-height: 1.2;
+  }
+  .dk-pr-agreement-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14pt;
+    font-size: 8.5pt;
+    color: #374151;
+  }
+  .dk-pr-preamble {
+    font-family: 'Source Serif 4', 'Georgia', serif;
+    font-size: 10pt;
+    line-height: 1.58;
+    margin: 0 0 12pt;
+    color: #111827;
+  }
+  .dk-pr-section {
+    margin-bottom: 10pt;
+    break-inside: avoid-page;
+  }
+  .dk-pr-section-h {
+    margin: 0 0 3pt;
+    font-family: 'Geist', 'Segoe UI', sans-serif;
+    font-size: 10.2pt;
+    font-weight: 700;
+    color: #111827;
+    break-after: avoid;
+  }
+  .dk-pr-section-body,
+  .dk-pr-raw {
+    margin: 0;
+    font-family: 'Source Serif 4', 'Georgia', serif;
+    font-size: 9.8pt;
+    line-height: 1.56;
+    color: #1f2937;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---- Analysis Report PDF (Executive & Detailed) ---- */
+  .dk-pr-report-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12pt;
+    border-bottom: 1.8pt solid #111827;
+    padding-bottom: 8pt;
+    margin-bottom: 10pt;
+    break-after: avoid;
+  }
+  .dk-pr-brand {
+    font-family: 'Newsreader', 'Georgia', serif;
+    font-size: 18pt;
+    font-weight: 700;
+    color: #111827;
+    line-height: 1.1;
+  }
+  .dk-pr-sub {
+    font-size: 9.5pt;
+    color: #4b5563;
+  }
+  .dk-pr-meta-right {
+    text-align: right;
+    font-size: 8.2pt;
+    color: #374151;
+    line-height: 1.4;
+  }
+  .dk-pr-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6pt;
+    padding: 7pt 9pt;
+    margin-bottom: 10pt;
+    background: #f8fafc !important;
+    border: 0.6pt solid #cbd5e1;
+    border-radius: 3pt;
+    break-inside: avoid;
+  }
+  .dk-pr-meta-grid span {
+    display: block;
+    font-size: 7pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+  }
+  .dk-pr-meta-grid strong {
+    font-size: 8.6pt;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+  }
+  .dk-pr-kpis {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6pt;
+    margin-bottom: 10pt;
+    break-inside: avoid;
+  }
+  .dk-pr-kpi {
+    border: 0.6pt solid #cbd5e1;
+    border-top: 2pt solid #64748b;
+    border-radius: 3pt;
+    padding: 6pt 7pt;
+    background: #ffffff !important;
+  }
+  .dk-pr-kpi.is-high { border-top-color: #b91c1c; }
+  .dk-pr-kpi.is-med { border-top-color: #b45309; }
+  .dk-pr-kpi.is-conflict { border-top-color: #4338ca; }
+  .dk-pr-kpi.is-missing { border-top-color: #d97706; }
+  .dk-pr-kpi.is-low { border-top-color: #15803d; }
+  .dk-pr-kpi span {
+    display: block;
+    font-size: 7pt;
+    color: #475569;
+  }
+  .dk-pr-kpi strong {
+    font-size: 14pt;
+    color: #0f172a;
+    line-height: 1.2;
+  }
+  .dk-pr-summary-note {
+    padding: 8pt 10pt;
+    margin-bottom: 10pt;
+    background: #f8fafc !important;
+    border: 0.6pt solid #cbd5e1;
+    border-left: 2.5pt solid #4338ca;
+    font-size: 8.8pt;
+    line-height: 1.45;
+    break-inside: avoid;
+  }
+  .dk-pr-summary-note p { margin: 0; }
+  .dk-pr-subnote {
+    margin-top: 4pt !important;
+    font-size: 7.8pt;
+    color: #475569;
+  }
+  .dk-pr-block {
+    margin-bottom: 12pt;
+  }
+  .dk-pr-h3 {
+    margin: 10pt 0 5pt;
+    font-size: 10.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 0.75pt solid #cbd5e1;
+    padding-bottom: 2.5pt;
+    break-after: avoid;
+  }
+  .dk-pr-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7pt;
+  }
+  .dk-pr-card {
+    border: 0.6pt solid #cbd5e1;
+    border-left: 2.8pt solid #64748b;
+    border-radius: 3pt;
+    padding: 7pt 9pt;
+    background: #ffffff !important;
+    break-inside: avoid;
+  }
+  .dk-pr-card.is-high { border-left-color: #b91c1c; }
+  .dk-pr-card.is-medium { border-left-color: #b45309; }
+  .dk-pr-card.is-conflict { border-left-color: #4338ca; }
+  .dk-pr-card.is-low { border-left-color: #15803d; }
+  .dk-pr-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8pt;
+    margin-bottom: 4pt;
+  }
+  .dk-pr-card-ref {
+    font-family: 'Geist Mono', monospace;
+    font-size: 7.5pt;
+    color: #475569;
+  }
+  .dk-pr-card-title {
+    margin: 1pt 0 0;
+    font-size: 9.4pt;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .dk-pr-sev {
+    font-size: 7pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 1.5pt 5pt;
+    border-radius: 2pt;
+    border: 0.5pt solid #cbd5e1;
+    color: #0f172a;
+    white-space: nowrap;
+  }
+  .dk-pr-sev.is-high { color: #991b1b; border-color: #fecaca; background: #fef2f2 !important; }
+  .dk-pr-sev.is-medium { color: #92400e; border-color: #fde68a; background: #fffbeb !important; }
+  .dk-pr-sev.is-conflict { color: #3730a3; border-color: #c7d2fe; background: #eef2ff !important; }
+  .dk-pr-sev.is-low { color: #166534; border-color: #bbf7d0; background: #f0fdf4 !important; }
+  .dk-pr-excerpt {
+    margin: 3pt 0 5pt;
+    padding: 4pt 7pt;
+    border-left: 1.5pt solid #94a3b8;
+    background: #f8fafc !important;
+    font-family: 'Source Serif 4', 'Georgia', serif;
+    font-size: 8.6pt;
+    color: #1f2937;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .dk-pr-text {
+    margin: 2.5pt 0;
+    font-size: 8.5pt;
+    line-height: 1.42;
+    color: #1f2937;
+  }
+  .dk-pr-citation {
+    margin-top: 4pt;
+    padding-top: 3pt;
+    border-top: 0.4pt dashed #cbd5e1;
+    font-size: 8pt;
+    color: #334155;
+  }
+  .dk-pr-ev {
+    font-weight: 600;
+    color: #0f766e;
+  }
+  .dk-pr-cite-quote {
+    margin-top: 2pt;
+    font-family: 'Source Serif 4', 'Georgia', serif;
+    font-size: 8pt;
+    color: #334155;
+  }
+  .dk-pr-conflict-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6pt;
+    margin: 4pt 0;
+    font-size: 8pt;
+  }
+  .dk-pr-conflict-pair > div {
+    padding: 4pt 6pt;
+    background: #f8fafc !important;
+    border: 0.5pt solid #cbd5e1;
+    border-radius: 2pt;
+  }
+  .dk-pr-trace {
+    margin-top: 4pt;
+    font-size: 7.8pt;
+    color: #334155;
+  }
+  .dk-pr-trace ul,
+  .dk-pr-bullets {
+    margin: 3pt 0 0;
+    padding-left: 14pt;
+    font-size: 8.3pt;
+  }
+  .dk-pr-checklist-row {
+    padding: 5pt 8pt;
+    margin-bottom: 4pt;
+    border: 0.5pt solid #cbd5e1;
+    border-radius: 2pt;
+    font-size: 8.3pt;
+    break-inside: avoid;
+  }
+  .dk-pr-checklist-row.is-miss { background: #fffbeb !important; border-left: 2pt solid #b45309; }
+  .dk-pr-checklist-row.is-ok { background: #f0fdf4 !important; border-left: 2pt solid #15803d; }
+  .dk-pr-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 8pt;
+    margin-top: 4pt;
+  }
+  .dk-pr-table th,
+  .dk-pr-table td {
+    border: 0.5pt solid #cbd5e1;
+    padding: 4pt 6pt;
+    text-align: left;
+    vertical-align: top;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+  .dk-pr-table th:nth-child(1),
+  .dk-pr-table td:nth-child(1) { width: 13%; white-space: nowrap; }
+  .dk-pr-table th:nth-child(2),
+  .dk-pr-table td:nth-child(2) { width: 17%; }
+  .dk-pr-table th:nth-child(3),
+  .dk-pr-table td:nth-child(3) { width: 20%; }
+  .dk-pr-table th:nth-child(4),
+  .dk-pr-table td:nth-child(4) { width: 50%; }
+  .dk-pr-table th {
+    background: #f1f5f9 !important;
+    font-size: 7.2pt;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #334155;
+  }
+  .dk-pr-delta-box {
+    padding: 6pt 9pt;
+    border: 0.6pt solid #c7d2fe;
+    background: #eef2ff !important;
+    break-inside: avoid;
+  }
+  .dk-pr-disclaimer {
+    margin-top: 8pt;
+    padding: 6pt 9pt;
+    border-top: 0.8pt solid #94a3b8;
+    font-size: 7.4pt;
+    line-height: 1.38;
+    color: #475569;
+    break-inside: avoid;
+    break-before: avoid;
+    page-break-before: avoid;
+  }
+}

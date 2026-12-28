@@ -1,0 +1,106 @@
+{
+  "data_origin": "synthetic",
+  "human_authored": false,
+  "total_cases": 40,
+  "binary": {
+    "tp": 16,
+    "fp": 0,
+    "fn": 0,
+    "tn": 24,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "fpr": 0.0
+  },
+  "six_class": {
+    "accuracy": 0.975,
+    "confusion_matrix": {
+      "direct_conflict": {
+        "direct_conflict": 8,
+        "inconsistent_terms": 0,
+        "compatible": 0,
+        "explicit_override": 0,
+        "conditional_exception": 0,
+        "insufficient_information": 0
+      },
+      "inconsistent_terms": {
+        "direct_conflict": 0,
+        "inconsistent_terms": 8,
+        "compatible": 0,
+        "explicit_override": 0,
+        "conditional_exception": 0,
+        "insufficient_information": 0
+      },
+      "compatible": {
+        "direct_conflict": 0,
+        "inconsistent_terms": 0,
+        "compatible": 7,
+        "explicit_override": 0,
+        "conditional_exception": 0,
+        "insufficient_information": 0
+      },
+      "explicit_override": {
+        "direct_conflict": 0,
+        "inconsistent_terms": 0,
+        "compatible": 0,
+        "explicit_override": 4,
+        "conditional_exception": 0,
+        "insufficient_information": 0
+      },
+      "conditional_exception": {
+        "direct_conflict": 0,
+        "inconsistent_terms": 0,
+        "compatible": 0,
+        "explicit_override": 0,
+        "conditional_exception": 3,
+        "insufficient_information": 1
+      },
+      "insufficient_information": {
+        "direct_conflict": 0,
+        "inconsistent_terms": 0,
+        "compatible": 0,
+        "explicit_override": 0,
+        "conditional_exception": 0,
+        "insufficient_information": 9
+      }
+    }
+  },
+  "errors": [
+    {
+      "id": "s32",
+      "expected": "conditional_exception",
+      "predicted": "insufficient_information",
+      "meta": {
+        "outcome": "insufficient_information",
+        "intersection": null,
+        "reason": "One or both clauses lack an extractable numerical constraint."
+      }
+    }
+  ],
+  "interval_eval_ms": 2.76,
+  "pipeline_uk": {
+    "cold_ms": 5610.3,
+    "warm_ms": 1246.9,
+    "rss_start_mb": 90.0,
+    "rss_after_onnx_faiss_mb": 262.1,
+    "rss_peak_mb": 296.2,
+    "cold_retrieval_hits": {
+      "bm25": 19,
+      "graph": 0,
+      "hybrid": 8,
+      "vector": 0
+    },
+    "warm_conflicts": [
+      {
+        "title": "Conflicting payment deadlines",
+        "class": "inconsistent_terms",
+        "steps": 4
+      },
+      {
+        "title": "Conflicting termination or renewal notice periods",
+        "class": "inconsistent_terms",
+        "steps": 4
+      }
+    ]
+  }
+}

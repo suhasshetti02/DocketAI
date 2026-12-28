@@ -1,0 +1,54 @@
+{
+  "dataset_name": "v3_phase5_interval_eval_synthetic",
+  "data_origin": "synthetic",
+  "human_authored": false,
+  "description": "Independent 40-pair synthetic evaluation set covering formal interval reasoning (unsatisfiable, overlapping_inconsistent, equivalent, incompatible_units, override, exception, different_scope, insufficient_information). Expected labels defined before evaluation.",
+  "cases": [
+    {"id": "s01", "category": "unsatisfiable", "binary_conflict": true, "expected_6class": "direct_conflict", "kind": "time", "a": "Invoices must be paid not before 60 days after receipt.", "b": "Invoices must be paid no later than 30 days after receipt."},
+    {"id": "s02", "category": "unsatisfiable", "binary_conflict": true, "expected_6class": "direct_conflict", "kind": "time", "a": "Notice of exit must be given at least 90 days in advance.", "b": "Notice of exit must be delivered within 30 days prior."},
+    {"id": "s03", "category": "unsatisfiable", "binary_conflict": true, "expected_6class": "direct_conflict", "kind": "time", "a": "Payment is permitted only after 45 days of acceptance.", "b": "Payment is required before 45 days of acceptance."},
+    {"id": "s04", "category": "unsatisfiable", "binary_conflict": true, "expected_6class": "direct_conflict", "kind": "time", "a": "Remediation must take exactly 15 days.", "b": "Remediation must occur at least 30 days after notice."},
+    {"id": "s05", "category": "unsatisfiable", "binary_conflict": true, "expected_6class": "direct_conflict", "kind": "time", "a": "Final settlement occurs no earlier than 60 days from invoice.", "b": "Final settlement occurs up to 45 days from invoice."},
+    {"id": "s06", "category": "unsatisfiable", "binary_conflict": true, "expected_6class": "direct_conflict", "kind": "time", "a": "Submission window is between 30 and 40 days.", "b": "Submission must occur at least 50 days after start."},
+    {"id": "s07", "category": "unsatisfiable", "binary_conflict": true, "expected_6class": "direct_conflict", "kind": "money", "a": "Aggregate liability is capped at INR 500,000.", "b": "Consultant accepts unlimited liability for these claims."},
+    {"id": "s08", "category": "unsatisfiable", "binary_conflict": true, "expected_6class": "direct_conflict", "kind": "money", "a": "Total damages shall not exceed GBP 25,000.", "b": "Supplier assumes responsibility without ceiling for all claims."},
+
+    {"id": "s09", "category": "overlapping_inconsistent", "binary_conflict": true, "expected_6class": "inconsistent_terms", "kind": "time", "a": "Undisputed bills must be paid within 30 days of invoice.", "b": "Undisputed bills must be paid within 60 days of invoice."},
+    {"id": "s10", "category": "overlapping_inconsistent", "binary_conflict": true, "expected_6class": "inconsistent_terms", "kind": "time", "a": "Delivery occurs between 15 and 45 days of order.", "b": "Delivery occurs between 30 and 60 days of order."},
+    {"id": "s11", "category": "overlapping_inconsistent", "binary_conflict": true, "expected_6class": "inconsistent_terms", "kind": "time", "a": "Notice shall be at least 30 days before expiry.", "b": "Notice shall be at least 60 days before expiry."},
+    {"id": "s12", "category": "overlapping_inconsistent", "binary_conflict": true, "expected_6class": "inconsistent_terms", "kind": "time", "a": "Archive deletion happens no later than 14 days after exit.", "b": "Archive deletion happens no later than 30 days after exit."},
+    {"id": "s13", "category": "overlapping_inconsistent", "binary_conflict": true, "expected_6class": "inconsistent_terms", "kind": "money", "a": "Aggregate liability shall not exceed INR 500,000.", "b": "Aggregate liability is limited to INR 900,000."},
+    {"id": "s14", "category": "overlapping_inconsistent", "binary_conflict": true, "expected_6class": "inconsistent_terms", "kind": "time", "a": "Review period is up to 10 business days.", "b": "Review period is up to 20 business days."},
+    {"id": "s15", "category": "overlapping_inconsistent", "binary_conflict": true, "expected_6class": "inconsistent_terms", "kind": "time", "a": "Payment must be completed before 45 days.", "b": "Payment must be completed within 30 days."},
+    {"id": "s16", "category": "overlapping_inconsistent", "binary_conflict": true, "expected_6class": "inconsistent_terms", "kind": "money", "a": "Maximum aggregate liability of GBP 10,000 applies.", "b": "Damages are capped at GBP 15,000."},
+
+    {"id": "s17", "category": "equivalent", "binary_conflict": false, "expected_6class": "compatible", "kind": "time", "a": "Payment is due within 30 days of invoice.", "b": "Payment is due no later than 30 days after invoice."},
+    {"id": "s18", "category": "equivalent", "binary_conflict": false, "expected_6class": "compatible", "kind": "time", "a": "Give at least 14 days written notice.", "b": "Provide a minimum of 14 days written notice."},
+    {"id": "s19", "category": "equivalent", "binary_conflict": false, "expected_6class": "compatible", "kind": "time", "a": "Settle up to 45 calendar days after delivery.", "b": "Settle not later than 45 calendar days after delivery."},
+    {"id": "s20", "category": "equivalent", "binary_conflict": false, "expected_6class": "compatible", "kind": "time", "a": "Term review takes exactly 10 days.", "b": "Term review takes precisely 10 days."},
+    {"id": "s21", "category": "equivalent", "binary_conflict": false, "expected_6class": "compatible", "kind": "money", "a": "Liability is capped at INR 1,000,000.", "b": "Liability shall not exceed INR 1,000,000."},
+    {"id": "s22", "category": "equivalent", "binary_conflict": false, "expected_6class": "compatible", "kind": "time", "a": "Notify within 5 business days.", "b": "Notify at most 5 business days after receipt."},
+
+    {"id": "s23", "category": "incompatible_units", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "time", "a": "Pay within 30 business days of invoice.", "b": "Pay within 30 calendar days of invoice."},
+    {"id": "s24", "category": "incompatible_units", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "time", "a": "Deliver within 1 month.", "b": "Deliver within 30 days."},
+    {"id": "s25", "category": "incompatible_units", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "money", "a": "Aggregate liability capped at INR 500,000.", "b": "Aggregate liability capped at GBP 5,000."},
+    {"id": "s26", "category": "incompatible_units", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "money", "a": "Liability not exceeding USD 50,000.", "b": "Liability not exceeding EUR 45,000."},
+
+    {"id": "s27", "category": "explicit_override", "binary_conflict": false, "expected_6class": "explicit_override", "kind": "time", "a_head": "3. Payment", "a": "Standard invoices payable within 30 days.", "b_head": "12. Override", "b": "Notwithstanding Clause 3, government invoices are payable within 60 days."},
+    {"id": "s28", "category": "explicit_override", "binary_conflict": false, "expected_6class": "explicit_override", "kind": "money", "a_head": "7. Liability Cap", "a": "Liability is capped at INR 400,000.", "b_head": "9. Indemnity", "b": "Subject to Clause 7, Vendor indemnifies Client for third-party IP claims."},
+    {"id": "s29", "category": "explicit_override", "binary_conflict": false, "expected_6class": "explicit_override", "kind": "time", "a_head": "5. Exit", "a": "30 days written notice required.", "b_head": "14. Precedence", "b": "In the event of any conflict, Schedule B prevails and sets 45 days notice."},
+    {"id": "s30", "category": "explicit_override", "binary_conflict": false, "expected_6class": "explicit_override", "kind": "time", "a_head": "4. Billing", "a": "Invoices due within 15 days.", "b_head": "10. Addendum", "b": "This addendum supersedes Clause 4 and requires payment within 45 days."},
+
+    {"id": "s31", "category": "conditional_exception", "binary_conflict": false, "expected_6class": "conditional_exception", "kind": "time", "a": "Landlord gives at least 48 hours written notice before entry.", "b": "Except in an emergency, Landlord may enter immediately without notice."},
+    {"id": "s32", "category": "conditional_exception", "binary_conflict": false, "expected_6class": "conditional_exception", "kind": "money", "a": "Aggregate liability is capped at GBP 20,000.", "b": "Nothing in this Agreement excludes or limits liability for death or personal injury caused by negligence."},
+    {"id": "s33", "category": "conditional_exception", "binary_conflict": false, "expected_6class": "conditional_exception", "kind": "time", "a": "Undisputed bills due within 30 days.", "b": "Disputed invoice amounts must be notified within 10 days."},
+    {"id": "s34", "category": "conditional_exception", "binary_conflict": false, "expected_6class": "conditional_exception", "kind": "time", "a": "Terminate for convenience on 60 days notice.", "b": "Return confidential files within 14 days of termination."},
+
+    {"id": "s35", "category": "insufficient_info", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "time", "a": "Pay invoices promptly upon confirmation.", "b": "Settlement schedules will be mutually agreed later."},
+    {"id": "s36", "category": "insufficient_info", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "time", "a": "Provide reasonable prior notice before leaving.", "b": "Written exit notices are sent to registered office."},
+    {"id": "s37", "category": "insufficient_info", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "money", "a": "Liability is limited as agreed between the parties.", "b": "No damages cap figure is specified in this schedule."},
+    {"id": "s38", "category": "insufficient_info", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "time", "a": "Deliver artifacts in a timely manner.", "b": "Milestones follow the project plan."},
+    {"id": "s39", "category": "negated", "binary_conflict": false, "expected_6class": "insufficient_information", "kind": "money", "a": "Liability shall not be unlimited under any circumstance.", "b": "Damages exclude lost profits and consequential loss."},
+    {"id": "s40", "category": "paraphrased_equiv", "binary_conflict": false, "expected_6class": "compatible", "kind": "time", "a": "Remit payment no later than 30 days.", "b": "Transfer sums within 30 days."}
+  ]
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatClauseRef } from "../utils/clauseLabel";
 
 const SEVERITY_RANK = { high: 0, medium: 1, uncertain: 2, low: 3 };
 
@@ -13,11 +14,21 @@ function worstSeverity(flags, clauseIndex) {
 
 /** Sort clause spans, clamp to the text, and drop invalid or overlapping ones. */
 function buildSegments(text, clauses) {
+  // Backend offsets count Unicode code points. JS slices use UTF-16 units.
+  const units = [];
+  if (/[\uD800-\uDBFF]/.test(text)) {
+    let offset = 0;
+    for (const char of text) {
+      units.push(offset);
+      offset += char.length;
+    }
+    units.push(offset);
+  }
   const spans = [];
   (clauses || []).forEach((c) => {
     if (!Number.isInteger(c?.startChar) || !Number.isInteger(c?.endChar)) return;
-    const start = Math.max(0, Math.min(text.length, c.startChar));
-    const end = Math.max(0, Math.min(text.length, c.endChar));
+    const start = Math.max(0, Math.min(text.length, units[c.startChar] ?? c.startChar));
+    const end = Math.max(0, Math.min(text.length, units[c.endChar] ?? c.endChar));
     if (end > start) spans.push({ index: c.index, start, end });
   });
   spans.sort((a, b) => a.start - b.start || a.end - b.end);
@@ -45,7 +56,7 @@ function ClauseCards({ clauses, spanClass, onSelect, registerRef }) {
           onClick={() => onSelect?.(c.index)}
           onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect?.(c.index)}
         >
-          <div className="scv-card-head">Clause {c.index + 1}{c.heading ? ` · ${c.heading}` : ""}</div>
+          <div className="scv-card-head">{formatClauseRef({ heading: c.heading, clauseIndex: c.index })}</div>
           <p>{c.text}</p>
         </div>
       ))}

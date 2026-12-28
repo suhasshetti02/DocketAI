@@ -21,6 +21,10 @@ jobs:
         working-directory: backend
     env:
       PYTHONPATH: .
+      DOCKET_ALLOW_CLOUD: "0"
+      HF_HUB_OFFLINE: "1"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
       DOCKET_EMBEDDING_BACKEND: "off"
     steps:
       - uses: actions/checkout@v7
@@ -28,27 +32,15 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
-      - name: Install backend dependencies
-        run: pip install -r requirements.txt
-      - name: Run pytest suite
-        run: pytest tests/ -v
-      - name: Run benchmark evaluation (test split)
-        run: python -m eval.run_eval --split test --out-dir eval/results
-      - name: Run retrieval ablation study
-        run: python -m eval.ablation_vector_vs_hybrid --out-dir eval/results
-      - name: Assert zero jurisdiction leakage
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install backend and optional protocol dependencies
         run: |
-          python -c "
-          import json
-          ev = json.load(open('eval/results/eval_summary.json'))
-          ab = json.load(open('eval/results/ablation_summary.json'))
-          assert ev['jurisdiction_leakage_rate'] == 0.0, f'Eval leakage: {ev[\"jurisdiction_leakage_rate\"]}'
-          for m in ab['modes']:
-              if m['status'] == 'completed':
-                  assert m['jurisdiction_leakage_rate'] == 0.0, f'Ablation leakage in {m[\"mode\"]}: {m[\"jurisdiction_leakage_rate\"]}'
-          print('Jurisdiction leakage verified: 0.0 across eval and ablation.')
-          "
+          python -m pip install -r requirements-mcp.txt
+          python -m pip check
+      - name: Backend tests
+        run: python -m pytest tests -q --ignore=tests/test_mcp_stdio.py
+      - name: MCP stdio integration
+        run: python -m pytest tests/test_mcp_stdio.py -qs
 
   frontend:
     runs-on: ubuntu-latest

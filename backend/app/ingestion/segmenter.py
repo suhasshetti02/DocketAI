@@ -47,6 +47,8 @@ def _is_heading_line(line: str) -> bool:
     stripped = (line or "").strip()
     if not stripped or len(stripped) > 95:
         return False
+    if re.search(r"\b(?:shall|may|must|will|cannot|agrees?|undertakes?|is|are)\b", stripped, re.I):
+        return False
     if stripped.endswith((".", ";", ",", ":")):
         return False
     if _SECTION_HEADING_RE.match(stripped):
@@ -71,125 +73,77 @@ def detect_section_headings(raw_text: str) -> List[tuple[int, str]]:
     return matches
 
 
-def _unwrap_lines(lines: list[str]) -> str:
-    """Merge PDF/DOCX soft line wraps while preserving internal readability."""
-    merged = " ".join(part.strip() for part in lines if part.strip())
-    return re.sub(r"\s{2,}", " ", merged).strip()
-
-
-def _parse_block_into_clauses(block: str) -> list[tuple[str | None, str]]:
-    """Extract (heading, normalized_text) entries from one paragraph/section block."""
-    lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
-    if not lines:
-        return []
-
-    inline_match = _INLINE_LEADIN_RE.match(block.strip())
-    if inline_match and len(lines) == 1:
-        lead_heading = inline_match.group(1).title()
-        return [(lead_heading, _unwrap_lines(lines))]
-
-    if len(lines) >= 2 and _is_heading_line(lines[0]):
-        heading = lines[0]
-        # Check if multiple numbered sections accidentally share the same block
-        sub_clauses: list[tuple[str | None, str]] = []
-        current_heading: str | None = heading
-        body_lines: list[str] = []
-        for ln in lines[1:]:
-            if _SECTION_HEADING_RE.match(ln):
-                if body_lines:
-                    sub_clauses.append((current_heading, _unwrap_lines(body_lines)))
-                elif current_heading:
-                    sub_clauses.append((current_heading, current_heading))
-                current_heading = ln
-                body_lines = []
-            else:
-                body_lines.append(ln)
-        if body_lines:
-            sub_clauses.append((current_heading, _unwrap_lines(body_lines)))
-        elif current_heading:
-            sub_clauses.append((current_heading, current_heading))
-        return sub_clauses
-
-    return [(None, _unwrap_lines(lines))]
+_NUMBER = re.compile(
+    r"^(?:(?:Clause|Article|Section)\s+\d+(?:\.\d+)*(?:\([a-z0-9]+\))*[.)]?"
+    r"|\d+(?:\.\d+)*(?:\([a-z0-9]+\))*[.)]"
+    r"|\([a-z0-9]{1,5}\)|[a-z]\)|[ivxlc]+\.)\s+(?=\S)", re.I
+)
+_SENTENCE = re.compile(r"(?<=\.)\s+(?=[A-Z0-9])")
 
 
 def segment_into_clauses(raw_text: str) -> List[RawClause]:
-    """
-    Segment normalized contract text into coherent clauses.
+    """Build half-open spans directly in extracted text, even for repeated prose."""
+    text = raw_text or ""
+    clauses = []
+    start = end = None
+    heading = None
+    heading_span = None
+    numbered = False
 
-    Preserves multi-sentence sections and unwraps PDF hard wraps, falling back
-    cleanly to sentence splitting for single-block unheaded test snippets.
-    """
-    text = (raw_text or "").replace("\r\n", "\n").strip()
-    if not text:
-        return []
-
-    raw_blocks = [b.strip() for b in re.split(r"\n\s*\n+", text) if b.strip()]
-
-    structured_items: list[tuple[str | None, str]] = []
-    if len(raw_blocks) > 1:
-        pending_title: str | None = None
-        for block in raw_blocks:
-            block_lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
-            if len(block_lines) == 1 and _is_heading_line(block_lines[0]):
-                if pending_title:
-                    structured_items.append((pending_title, pending_title))
-                pending_title = block_lines[0]
+    def emit():
+        nonlocal start, end, numbered
+        if start is None:
+            return
+        body = text[start:end]
+        lead = _INLINE_LEADIN_RE.match(body)
+        label = lead.group(1).title() if lead else heading
+        # Retain multi-sentence numbered and headed provisions as a unit.
+        splits = _SENTENCE.finditer(body) if not structured and not numbered and not label else ()
+        left = start
+        for split in splits:
+            right = start + split.start()
+            if re.search(r"\b(?:Mr|Mrs|Dr|Ltd|Pvt|Rs|No|Sec|Art|[A-Z])\.$", text[max(left, right-6):right]):
                 continue
-            parsed = _parse_block_into_clauses(block)
-            if pending_title and parsed:
-                first_heading, first_body = parsed[0]
-                if first_heading is None:
-                    parsed[0] = (pending_title, first_body)
-                else:
-                    structured_items.append((pending_title, pending_title))
-                pending_title = None
-            structured_items.extend(parsed)
-        if pending_title:
-            structured_items.append((pending_title, pending_title))
-    else:
-        single_lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-        if len(single_lines) > 1 and any(_is_heading_line(ln) for ln in single_lines):
-            current_heading: str | None = None
-            buf: list[str] = []
-            for ln in single_lines:
-                if _is_heading_line(ln):
-                    if buf:
-                        structured_items.append((current_heading, _unwrap_lines(buf)))
-                    current_heading = ln
-                    buf = []
-                else:
-                    buf.append(ln)
-            if buf:
-                structured_items.append((current_heading, _unwrap_lines(buf)))
-            elif current_heading:
-                structured_items.append((current_heading, current_heading))
-        else:
-            unwrapped = _unwrap_lines(single_lines)
-            sentences = [
-                s.strip()
-                for s in re.split(r"(?<=[.])\s+(?=[A-Z0-9])", unwrapped)
-                if s.strip()
-            ]
-            structured_items = [(None, s) for s in (sentences or [unwrapped])]
+            clauses.append(RawClause(len(clauses), label, text[left:right], left, right))
+            left = start + split.end()
+        clauses.append(RawClause(len(clauses), label, text[left:end], left, end))
+        start = end = None
+        numbered = False
 
-    clauses: list[RawClause] = []
-    cursor = 0
-    for idx, (heading, body) in enumerate(structured_items):
-        if not body:
+    structured = bool(re.search(r"\n[ \t\r]*\n", text))
+    for match in re.finditer(r"[^\r\n]+", text):
+        line = match[0].strip()
+        if not line:
             continue
-        search_target = body[:40]
-        found = text.find(search_target, cursor)
-        start = found if found != -1 else cursor
-        end = min(len(text), start + len(body))
-        cursor = end
-        clauses.append(
-            RawClause(
-                index=idx,
-                heading=heading,
-                text=body,
-                start_char=start,
-                end_char=end,
-            )
+        left = match.start() + len(match[0]) - len(match[0].lstrip())
+        right = left + len(line)
+        number = _NUMBER.match(line)
+        is_heading = _is_heading_line(line.rstrip(":")) or (
+            number and _is_heading_line(line[number.end():].rstrip(":"))
         )
+        gap = end is not None and text[end:left].count("\n") >= 2
+        # A PDF block or page boundary can occur inside a sentence.
+        if gap and text[end - 1] not in ".;:!?" and (line[0].islower() or text[end - 1] == ","):
+            gap = False
+        if is_heading or number or gap or _INLINE_LEADIN_RE.match(line):
+            emit()
+        if is_heading:
+            if heading_span and heading and not number:
+                heading = heading + " · " + line
+            else:
+                heading = line
+            heading_span = (left, right)
+            structured = True
+            continue
+        if gap and not number:
+            heading = None
+        if start is None:
+            start = left
+            numbered = bool(number)
+        end = right
+        heading_span = None
+    emit()
+    if heading_span:
+        left, right = heading_span
+        clauses.append(RawClause(len(clauses), heading, text[left:right], left, right))
     return clauses

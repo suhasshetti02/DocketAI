@@ -1,7 +1,26 @@
 import { useRef, useState } from "react";
 import { ACCEPTED_EXTENSIONS } from "../data/jurisdictions";
 import { formatFileSize } from "../utils/exportDraft";
-import { FileTextIcon, UploadCloudIcon, XIcon } from "./Icons";
+import { XIcon } from "./Icons";
+
+function DocumentIllustration({ dragging }) {
+  return (
+    <svg
+      width="56"
+      height="56"
+      viewBox="0 0 64 64"
+      fill="none"
+      className={`dk-doc-illus ${dragging ? "is-dragging" : ""}`}
+      aria-hidden="true"
+    >
+      <rect x="16" y="10" width="34" height="44" rx="6" fill="var(--bg-subtle)" stroke="var(--border-strong)" strokeWidth="1.5" transform="rotate(-4 16 10)" />
+      <rect x="14" y="10" width="36" height="44" rx="6" fill="var(--bg-surface)" stroke={dragging ? "var(--accent-primary)" : "var(--border-strong)"} strokeWidth="1.5" />
+      <path d="M22 22h20M22 29h14M22 36h18M22 43h11" stroke="var(--ink-muted)" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="46" cy="44" r="10" fill={dragging ? "var(--accent-primary)" : "var(--accent-primary)"} />
+      <path d="M46 48v-8M42.5 43.5 46 40l3.5 3.5" stroke="var(--ink-on-accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 export default function FileDropzone({
   file,
@@ -9,6 +28,7 @@ export default function FileDropzone({
   onClearFile,
   onValidationError,
   disabled = false,
+  compact = false,
 }) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -25,13 +45,13 @@ export default function FileDropzone({
     }
     if (candidate.size === 0) {
       onValidationError(
-        `The file "${candidate.name}" is 0 bytes. Choose a non-empty contract document.`
+        `The file "${candidate.name}" is empty. Choose a non-empty contract document.`
       );
       return;
     }
     if (candidate.size > 15 * 1024 * 1024) {
       onValidationError(
-        `The file "${candidate.name}" exceeds the 15 MB upload size limit.`
+        `The file "${candidate.name}" exceeds the 15 MB size limit.`
       );
       return;
     }
@@ -58,11 +78,7 @@ export default function FileDropzone({
   const fileExt = file?.name?.split(".").pop()?.toUpperCase() || "DOC";
 
   return (
-    <div className="control-group">
-      <label className="field-label" htmlFor="contract-file-input">
-        Contract Document
-      </label>
-
+    <div className="dk-drop-wrap">
       <input
         ref={inputRef}
         id="contract-file-input"
@@ -82,9 +98,8 @@ export default function FileDropzone({
           role="button"
           tabIndex={disabled ? -1 : 0}
           aria-disabled={disabled}
-          className={`dropzone ${isDragging ? "dragging" : ""} ${
-            disabled ? "disabled" : ""
-          }`}
+          aria-label="Drop contract file or browse"
+          className={`dk-dropzone ${compact ? "is-compact" : ""} ${isDragging ? "dragging" : ""} ${disabled ? "disabled" : ""}`}
           onClick={() => !disabled && inputRef.current?.click()}
           onKeyDown={handleKeyDown}
           onDragOver={(e) => {
@@ -94,31 +109,27 @@ export default function FileDropzone({
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
         >
-          <span className="dropzone-icon">
-            <UploadCloudIcon size={22} />
-          </span>
-          <div className="dropzone-title">
-            Drop contract here, or <span className="link-inline">browse file</span>
+          {!compact && <DocumentIllustration dragging={isDragging} />}
+          <div className="dk-drop-title">
+            {isDragging ? "Release to load contract" : <>Drop a contract here, or <span className="dk-link">browse files</span></>}
           </div>
-          <div className="dropzone-sub">
-            Supports selectable-text PDF, Word (.docx), and plain text (.txt)
+          <div className="dk-drop-sub">
+            Selectable-text PDF, Word (.docx), or plain text (.txt) · up to 15 MB
           </div>
         </div>
       ) : (
-        <div className="selected-file-card">
-          <div className="selected-file-meta">
-            <span className="file-ext-badge">{fileExt}</span>
-            <div className="selected-file-text">
-              <div className="selected-file-name" title={file.name}>
-                {file.name}
-              </div>
-              <div className="selected-file-size">{formatFileSize(file.size)}</div>
+        <div className="dk-file-selected">
+          <div className="dk-file-meta">
+            <span className="dk-file-ext">{fileExt}</span>
+            <div className="dk-file-text">
+              <div className="dk-file-name" title={file.name}>{file.name}</div>
+              <div className="dk-file-size">{formatFileSize(file.size)} · Ready to analyze</div>
             </div>
           </div>
-          <div className="selected-file-actions">
+          <div className="dk-file-actions">
             <button
               type="button"
-              className="text-btn"
+              className="secondary-btn sm"
               disabled={disabled}
               onClick={() => inputRef.current?.click()}
             >
@@ -135,13 +146,6 @@ export default function FileDropzone({
               <XIcon size={15} />
             </button>
           </div>
-        </div>
-      )}
-
-      {file && (
-        <div className="field-hint-row">
-          <FileTextIcon size={13} />
-          <span>Ready to upload via multipart request to /api/check</span>
         </div>
       )}
     </div>

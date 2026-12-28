@@ -131,7 +131,9 @@ describe("DocketAI Frontend Components", () => {
   });
 
   it("FlagCard renders evidence badge, role exposure, provenance pills, amendment notice, and matchedSpan", () => {
-    const flag = { ...baseReport.stages.Performance[0], stageName: "Performance" };
+    const locate = vi.fn();
+    const flag = { ...baseReport.stages.Performance[0], stageName: "Performance", pages: [3],
+      supportingExcerpt: "one party promises" };
     render(
       <FlagCard
         flag={flag}
@@ -142,12 +144,18 @@ describe("DocketAI Frontend Components", () => {
         clauseText={flag.clauseText}
         acceptedRevision={null}
         redlineEnabled={false}
-        onLocate={vi.fn()}
+        onLocate={locate}
         onTrace={vi.fn()}
         onAcceptRevision={vi.fn()}
         onRevertRevision={vi.fn()}
       />
     );
+    fireEvent.click(screen.getByRole("button", { name: /(?:Segment|Clause) .*p\. 3/ }));
+    expect(locate).toHaveBeenCalledWith(flag.clauseIndex);
+    const toggle = screen.getByRole("button", { name: /Retrieved statute/i });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.querySelector(".citation-quote mark")).toHaveTextContent("one party promises");
     expect(screen.getByText("Direct Support")).toBeInTheDocument();
     expect(screen.getByText("Adverse")).toBeInTheDocument();
     expect(screen.getByText("Graph #1")).toBeInTheDocument();
@@ -181,6 +189,8 @@ describe("DocketAI Frontend Components", () => {
         onRevertRevision={vi.fn()}
       />
     );
+    expect(screen.getByText("Inherent · HIGH RISK")).toBeInTheDocument();
+    expect(screen.getByText("Your exposure · medium")).toBeInTheDocument();
     expect(screen.getByText("Unenforceable Risk")).toBeInTheDocument();
 
     rerender(
@@ -292,8 +302,9 @@ describe("DocketAI Frontend Components", () => {
     render(<ReportWorkspace report={baseReport} sourceLabel="sample.txt" />);
 
     expect(screen.getByText(/Regional coverage notice/i)).toBeInTheDocument();
-    expect(screen.getByText("Cross-Clause Conflicts")).toBeInTheDocument();
-    expect(screen.getByText("High Risk")).toBeInTheDocument();
+    expect(screen.getAllByText("Cross-Clause Conflicts").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("High Risk").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText("Executive analysis report")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Suggest Redline/i }));
     fireEvent.click(await screen.findByRole("button", { name: /Accept Revision/i }));

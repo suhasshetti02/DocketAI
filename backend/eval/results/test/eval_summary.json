@@ -9,8 +9,8 @@
   "conflict_recall": 1.0,
   "conflict_f1": 1.0,
   "jurisdiction_leakage_rate": 0.0,
-  "p50_latency_ms": 2251.58,
-  "p95_latency_ms": 3240.14,
+  "p50_latency_ms": 3090.08,
+  "p95_latency_ms": 4496.52,
   "split": "test",
   "per_contract": [
     {
@@ -25,7 +25,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 3136.24,
+      "latency_ms": 4496.52,
       "status": "PASS",
       "issues": []
     },
@@ -41,7 +41,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 2483.22,
+      "latency_ms": 2855.47,
       "status": "PASS",
       "issues": []
     },
@@ -57,7 +57,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 3240.14,
+      "latency_ms": 4052.63,
       "status": "PASS",
       "issues": []
     },
@@ -73,7 +73,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 2953.92,
+      "latency_ms": 4130.27,
       "status": "PASS",
       "issues": []
     },
@@ -89,7 +89,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 3504.11,
+      "latency_ms": 5466.58,
       "status": "PASS",
       "issues": []
     },
@@ -107,7 +107,7 @@
         "DOMAIN_MISMATCH"
       ],
       "leaked_ids": [],
-      "latency_ms": 2442.86,
+      "latency_ms": 3636.1,
       "status": "PASS",
       "issues": []
     },
@@ -123,7 +123,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 1509.79,
+      "latency_ms": 2361.24,
       "status": "PASS",
       "issues": []
     },
@@ -139,7 +139,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 2498.6,
+      "latency_ms": 3541.48,
       "status": "PASS",
       "issues": []
     },
@@ -155,7 +155,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 1955.86,
+      "latency_ms": 3090.08,
       "status": "PASS",
       "issues": []
     },
@@ -173,7 +173,7 @@
         "DOMAIN_MISMATCH"
       ],
       "leaked_ids": [],
-      "latency_ms": 1894.43,
+      "latency_ms": 3027.26,
       "status": "PASS",
       "issues": []
     },
@@ -191,7 +191,7 @@
         "DOMAIN_MISMATCH"
       ],
       "leaked_ids": [],
-      "latency_ms": 2652.1,
+      "latency_ms": 4080.19,
       "status": "PASS",
       "issues": []
     },
@@ -207,7 +207,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 1506.91,
+      "latency_ms": 2231.14,
       "status": "PASS",
       "issues": []
     },
@@ -227,7 +227,7 @@
       ],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 2553.0,
+      "latency_ms": 3535.7,
       "status": "PASS",
       "issues": []
     },
@@ -247,7 +247,7 @@
       ],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 2512.15,
+      "latency_ms": 3677.32,
       "status": "PASS",
       "issues": []
     },
@@ -267,7 +267,7 @@
       ],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 2971.11,
+      "latency_ms": 4153.53,
       "status": "PASS",
       "issues": []
     },
@@ -289,7 +289,7 @@
         "DOMAIN_MISMATCH"
       ],
       "leaked_ids": [],
-      "latency_ms": 1698.1,
+      "latency_ms": 2655.83,
       "status": "PASS",
       "issues": []
     },
@@ -305,7 +305,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 1464.09,
+      "latency_ms": 2407.41,
       "status": "PASS",
       "issues": []
     },
@@ -321,7 +321,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 1874.09,
+      "latency_ms": 2584.21,
       "status": "PASS",
       "issues": []
     },
@@ -340,7 +340,7 @@
         "SUB_JURISDICTION_NOTICE"
       ],
       "leaked_ids": [],
-      "latency_ms": 1704.65,
+      "latency_ms": 2619.44,
       "status": "PASS",
       "issues": []
     },
@@ -358,7 +358,7 @@
         "SUB_JURISDICTION_NOTICE"
       ],
       "leaked_ids": [],
-      "latency_ms": 1604.8,
+      "latency_ms": 2448.69,
       "status": "PASS",
       "issues": []
     },
@@ -374,7 +374,7 @@
       "predicted_conflicts": [],
       "actual_warnings": [],
       "leaked_ids": [],
-      "latency_ms": 1672.46,
+      "latency_ms": 2753.74,
       "status": "PASS",
       "issues": []
     },
@@ -392,7 +392,7 @@
         "JURISDICTION_MISMATCH"
       ],
       "leaked_ids": [],
-      "latency_ms": 2251.58,
+      "latency_ms": 3528.47,
       "status": "PASS",
       "issues": []
     }

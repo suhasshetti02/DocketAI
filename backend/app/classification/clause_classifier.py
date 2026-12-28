@@ -10,6 +10,7 @@ import re
 from typing import List
 
 from app.config import CLAUSE_CLASSIFIER_BASE_MODEL
+from app.classification.semantic_classifier import classify_semantic_batch
 from app.ingestion.segmenter import RawClause
 
 
@@ -37,6 +38,8 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
             "statement of work",
             "services relate to",
             "scope may be changed",
+            "change the scope",
+            "will deliver",
         ),
     ),
     (
@@ -58,12 +61,18 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
         (
             "confidentiality",
             "confidential information",
+            "confidential materials",
             "non-disclosure",
             "non disclosure",
             "nondisclosure",
             "trade secret",
             "proprietary information",
             "keep secret",
+            "treat even public information",
+            "independently developed",
+            "already known to the recipient",
+            "lawfully obtained from a third party",
+            "restrict access to project data",
         ),
     ),
     (
@@ -71,6 +80,8 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
         (
             "indemnification",
             "indemnify",
+            "indemnity",
+            "indemnifies",
             "hold harmless",
             "defend against",
         ),
@@ -107,8 +118,16 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
         (
             "term and termination",
             "term & termination",
+            "duration and termination",
             "termination",
             "terminate",
+            "end the tenancy",
+            "tenancy runs from",
+            "tenancy begins",
+            "renewal requires",
+            "evict",
+            "eviction",
+            "recover possession",
             "renew automatically",
             "auto-renew",
             "auto-renewal",
@@ -118,6 +137,7 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
             "agreement shall commence",
             "commence on the date of signing",
             "notice period",
+            "notice schedule",
         ),
     ),
     (
@@ -125,9 +145,13 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
         (
             "governing law",
             "governed by the laws",
+            "governs this agreement",
             "exclusive jurisdiction",
             "courts of",
+            "courts in",
             "laws of india",
+            "indian law",
+            "laws applicable in",
             "laws of england",
             "laws of the united kingdom",
             "laws of uk",
@@ -137,6 +161,9 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
         "Dispute Resolution",
         (
             "dispute resolution",
+            "governing law and disputes",
+            "unresolved disputes",
+            "negotiate for",
             "arbitration",
             "arbitrator",
             "mediation",
@@ -149,15 +176,21 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
         (
             "return or destruction",
             "return/destruction",
+            "return or destroy",
             "destroy all confidential",
             "return all confidential",
             "return of materials",
+            "delete the other party",
+            "return all keys",
         ),
     ),
     (
         "Non-Solicitation",
         (
             "non-solicitation",
+            "non-compete",
+            "not compete",
+            "competing business",
             "non solicitation",
             "not solicit",
             "solicit any employee",
@@ -175,22 +208,32 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
         "Security Deposit",
         (
             "security deposit",
+            "deposit of",
             "deposit",
+            "refund it within",
         ),
     ),
     (
         "Rent Amount & Due Date",
         (
             "monthly rent",
+            "pay rent",
             "rent amount",
             "rent and deposit",
-            "tenancy",
+            "rent and due date",
+            "per month",
+            "every month",
+            "increase the rent",
+            "rent",
         ),
     ),
     (
         "Repairing Obligations",
         (
             "repairing obligations",
+            "maintenance and repairs",
+            "maintain the structure",
+            "structural defects",
             "repairs",
             "maintenance",
             "wear and tear",
@@ -212,6 +255,19 @@ _CATEGORY_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
             "sublet",
             "subletting",
             "assign the tenancy",
+        ),
+    ),
+    (
+        "Property Access",
+        (
+            "access",
+            "enter the property",
+            "enter the premises",
+            "notice before entering",
+            "inspection",
+            "inspect the premises",
+            "landlord may enter",
+            "landlord shall give",
         ),
     ),
 ]
@@ -239,10 +295,20 @@ def _is_preamble_or_note(heading: str | None, text: str) -> bool:
             "entered into between",
             "synthetic test document",
             "not executed or intended for legal use",
+            "not for signature",
+            "fictional sample",
             "non-disclosure and services agreement",
+            "non-disclosure agreement",
+            "software services agreement",
             "residential tenancy agreement",
+            "parties and purpose",
+            "parties and premises",
+            "parties and property",
+            "parties and term",
         ),
     ):
+        return True
+    if "|" in (text or "") and re.search(r"\beffective\s+\d", combined):
         return True
     return False
 
@@ -253,18 +319,24 @@ class ClauseClassifier:
         self._model = None  # Legal-BERT fine-tuning not active
 
     def classify(self, clauses: List[RawClause]) -> List[ClassifiedClause]:
-        """Classify each clause using heading priority + body keywords; default to Unclassified."""
+        """Classify each clause using body keywords corroborated by headings; default to Unclassified."""
         results: list[ClassifiedClause] = []
         for clause in clauses:
             heading = getattr(clause, "heading", None)
             text = clause.text or ""
             h_low = (heading or "").lower()
-            t_low = text.lower()
-            combined = f"{h_low} {t_low}".strip()
+            t_low = " ".join(text.lower().split())
+            # Inline labels are display context, not evidence of an operative term.
+            if heading and t_low.startswith(h_low + ". "):
+                t_low = t_low[len(h_low) + 2:]
+            operative = re.search(r"\b(?:shall|may|must|will|cannot|agrees?)\b", t_low)
 
-            if _is_preamble_or_note(heading, text) and not _matches_any(
-                t_low,
-                ("shall keep", "shall indemnify", "withhold", "personal data", "governed by", "terminate"),
+            if _is_preamble_or_note(heading, text) and not (
+                operative
+                and _matches_any(
+                    t_low,
+                    ("shall keep", "shall indemnify", "withhold", "personal data", "governed by", "terminate", "shall pay"),
+                )
             ):
                 results.append(
                     ClassifiedClause(
@@ -285,18 +357,23 @@ class ClauseClassifier:
             for category, tokens in _CATEGORY_PATTERNS:
                 if h_low and _matches_any(h_low, tokens):
                     heading_hits.append(category)
-                elif _matches_any(combined, tokens):
+                if _matches_any(t_low, tokens):
                     body_hits.append(category)
 
-            ordered_labels: list[str] = []
-            for label in heading_hits + body_hits:
-                if label not in ordered_labels:
-                    ordered_labels.append(label)
+            tenancy_cats = {"Rent Amount & Due Date", "Security Deposit", "Utilities & Additional Charges", "Repairing Obligations"}
+            if (
+                re.search(r"\b(?:shall|must|will|may) (?:not )?pay\b", t_low)
+                and not (set(heading_hits + body_hits) & tenancy_cats)
+            ):
+                body_hits.append("Payment Terms")
+
+            # Use heading hits alongside body hits when text is an operative clause body.
+            ordered_labels = list(dict.fromkeys(heading_hits + body_hits))
 
             if ordered_labels:
                 primary = ordered_labels[0]
-                rule_weight = 0.85 if heading_hits else 0.72
-            elif _is_preamble_or_note(heading, text):
+                rule_weight = 0.85 if primary in heading_hits else 0.72
+            elif not operative and _is_preamble_or_note(heading, text):
                 primary = "Parties & Recitals"
                 ordered_labels = [primary]
                 rule_weight = 0.65
@@ -316,4 +393,29 @@ class ClauseClassifier:
                     classification_method="deterministic_rules",
                 )
             )
+
+        # Supplement only Unclassified operative clauses with local ONNX semantic embeddings.
+        # Strong deterministic matches, negation, exceptions, and preamble detection remain untouched.
+        unresolved = [
+            i for i, r in enumerate(results)
+            if r.clause_type == "Unclassified" and (r.text or "").strip()
+        ]
+        if unresolved:
+            pairs = [(results[i].heading, results[i].text) for i in unresolved]
+            try:
+                sem_preds = classify_semantic_batch(pairs)
+            except Exception:
+                sem_preds = [([], 0.0) for _ in pairs]
+            for pos, (labels, sim_score) in zip(unresolved, sem_preds):
+                if labels:
+                    cur = results[pos]
+                    results[pos] = ClassifiedClause(
+                        index=cur.index,
+                        clause_type=labels[0],
+                        confidence=round(float(sim_score), 4),  # raw cosine similarity, not probability
+                        text=cur.text,
+                        heading=cur.heading,
+                        clause_types=labels,
+                        classification_method="semantic_embedding",
+                    )
         return results

@@ -31,7 +31,10 @@ DEMO_DIR = Path(__file__).resolve().parents[2] / "demo_contracts"
 def test_placeholder_api_keys_rejected(bad_key, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", bad_key)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    assert is_gemini_enabled() is False
+    from app.provider_policy import request_scope
+    monkeypatch.setenv("DOCKET_ALLOW_CLOUD", "1")
+    with request_scope(consent=True):
+        assert is_gemini_enabled() is False
 
 
 def test_liability_cap_vs_uncapped_indemnity_conflict_and_graph_edge():
@@ -298,3 +301,51 @@ def test_demo_contracts_clean_execution_and_no_false_positives(
     assert res.clauses_reviewed >= 1
     if expect_zero_conflicts:
         assert res.conflicts == [], f"Unexpected conflicts in {filename}: {res.conflicts}"
+
+
+def test_scoped_graph_paths_and_conditional_priority():
+    from app.graph.build_dynamic_graph import related_clauses
+    import networkx as nx
+
+    text = ('1. The Client shall pay the Supplier GBP 100 within 30 days.\n'
+            '2. Subject to Clause 1, the Client shall pay the Supplier GBP 100 within 60 days.\n'
+            '3. Notwithstanding Clause 2, the Client may inspect records under Clause 4.\n'
+            '4. The Supplier shall comply with Clause 3.')
+    result = run_pipeline(text, "uk", "nda_service")
+    payload = result.contract_graph
+    assert not result.conflicts
+    assert payload["comparisonCounts"]["conditional_exception"] == 1
+    g = nx.MultiDiGraph()
+    for edge in payload["edges"]:
+        assert edge["origin"] in {"explicit", "inferred"}
+        g.add_edge(edge["source"], edge["target"], type=edge["type"])
+    assert 0 not in related_clauses(g, 2, hops=1)
+    paths = related_clauses(g, 2)
+    assert paths[0] == [("EXCEPTION_TO", "clause:1"), ("SUBJECT_TO", "clause:0")]
+    assert 2 not in paths and len(related_clauses(g, 2, limit=1)) == 1
+    assert {"BENEFITS", "HAS_AMOUNT", "HAS_DEADLINE", "PERMITS"} <= {e["type"] for e in payload["edges"]}
+
+
+def test_distinct_payment_events_and_opposed_permissions():
+    for pair in [
+        "Payment must be made within 30 days.\nDisputed invoices may be resolved within 60 days.",
+        "The client shall pay invoices within 30 days.\nThe supplier shall pay invoices within 60 days.",
+    ]:
+        assert not run_pipeline(pair, "india", "nda_service").conflicts
+    clauses = ["The landlord may use Section 21 to evict the tenant.",
+               "The landlord shall not use Section 21 to evict the tenant."]
+    result = run_pipeline("\n".join(clauses), "uk", "rental_tenancy")
+    conflict = next(c for c in result.conflicts if c["conflict_type"] == "MODALITY_CONFLICT")
+    assert conflict["assessment"] == "direct_contradiction"
+    assert [conflict["clause_a_excerpt"], conflict["clause_b_excerpt"]] == clauses
+    survival = "Confidentiality shall survive termination for {} years."
+    assert run_pipeline(survival.format(2) + "\n" + survival.format(3), "india", "nda_service").conflicts
+
+
+def test_units_and_expiry_do_not_collapse():
+    text = "The client shall pay within 10 business days.\nThe client shall pay within 10 calendar days."
+    pair = run_pipeline(text, "india", "nda_service").conflicts[0]
+    assert pair["value_a"] == "10 business days" and pair["value_b"] == "10 calendar days"
+    assert pair["assessment"] == "potential_inconsistency"
+    expiry = "The agreement automatically renews each year.\nThe agreement expires without renewal."
+    assert run_pipeline(expiry, "india", "nda_service").conflicts

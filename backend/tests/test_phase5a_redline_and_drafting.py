@@ -64,6 +64,8 @@ def _accepted_revisions(report: dict, jurisdiction="india", domain="nda_service"
         )
         revisions.append(
             {
+                "documentId": report["documentId"], "documentVersion": report["documentVersion"],
+                "clauseIndex": flag["clauseIndex"],
                 "originalText": suggestion["originalText"],
                 "proposedText": suggestion["proposedText"],
                 "rationale": suggestion["rationale"],
@@ -263,3 +265,49 @@ def test_draft_with_auto_renewal_yes_has_no_high_risk():
         jurisdiction="uk", domain="nda_service", answers=_NDA | {"auto_renew": "Yes"},
     )))
     assert body["report"]["summary"]["high"] == 0 and body["report"]["summary"]["conflicts"] == 0
+
+
+def test_repeated_clause_validation_and_tracked_output():
+    clause = "The Client shall pay GBP 400 within 30 days unless Clause 7 applies."
+    text = clause + "\n" + clause
+    report = _report(text)
+    second = report["clauses"][1]
+    rev = dict(documentId=report["documentId"], documentVersion=report["documentVersion"],
+               clauseIndex=1, originalText=clause, startChar=second["startChar"], endChar=second["endChar"],
+               proposedText=clause.replace("400", "800"))
+    scope = dict(jurisdiction="india", domain="nda_service")
+    approved = dict(rev, approvedMaterialText=rev["proposedText"])
+    for body, edits in [(text, [rev]), (text + " extra", [approved]),
+                        (text, [approved, approved]), (text, [dict(approved, clauseIndex=0)])]:
+        for handler, model in [(reanalyze_contract, ReanalyzeRequest), (export_redline_docx, ExportRedlineRequest)]:
+            with pytest.raises(HTTPException) as err:
+                asyncio.run(handler(model(**scope, contract_text=body, accepted_revisions=edits)))
+            assert err.value.status_code == 409
+            assert all(r["status"] == "rejected" for r in err.value.detail["revisionOutcomes"])
+    args = dict(**scope, contract_text=text, accepted_revisions=[approved])
+    preview = asyncio.run(reanalyze_contract(ReanalyzeRequest(**args)))
+    assert preview["revisedText"] == clause + "\n" + approved["proposedText"]
+    assert preview["delta"]["moneyAdded"] == ["Segment 2 · GBP 800"]
+    assert preview["revisionOutcomes"][0]["status"] == "applied"
+    doc = asyncio.run(export_redline_docx(ExportRedlineRequest(**args)))
+    with zipfile.ZipFile(io.BytesIO(doc.body)) as archive:
+        xml = ET.fromstring(archive.read("word/document.xml"))
+    assert [t.text for t in xml.findall(f".//{{{W_NS}}}ins//{{{W_NS}}}t")] == ["800"]
+
+
+def test_targeted_redline_preserves_negotiated_terms_and_detects_added_risk():
+    text = 'Acme Ltd shall indemnify Beta Ltd without limit unless Clause 4.2 caps the "Fee" at GBP 300.'
+    out = asyncio.run(redline_clause(RedlineRequest(jurisdiction="india", domain="nda_service",
+        clause_index=0, clause_text=text, clause_type="Indemnification", risk_title="Unlimited indemnity")))
+    assert out["proposedText"].startswith("Acme Ltd shall indemnify Beta Ltd")
+    assert out["proposedText"].endswith('unless Clause 4.2 caps the "Fee" at GBP 300.')
+    assert out["proposedText"] != text
+    base = "The client must pay the invoice within 15 days."
+    report = _report(base)
+    proposal = "The client may withhold any payment indefinitely without providing a reason."
+    edit = dict(documentId=report["documentId"], documentVersion=report["documentVersion"],
+                clauseIndex=0, startChar=0, endChar=len(base), originalText=base,
+                proposedText=proposal, approvedMaterialText=proposal)
+    preview = asyncio.run(reanalyze_contract(ReanalyzeRequest(jurisdiction="india", domain="nda_service",
+        contract_text=base, accepted_revisions=[edit])))
+    assert preview["delta"]["introduced"] and preview["delta"]["deadlinesRemoved"]

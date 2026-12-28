@@ -48,7 +48,7 @@ def _eval_mode(mode: str, queries: list[dict], graphs: dict) -> dict:
             }
 
     r1 = r3 = r5 = 0
-    rr_sum = 0.0
+    rr_sum = macro = 0.0
     leaks = 0
     latencies: list[float] = []
     per_query: list[dict] = []
@@ -76,6 +76,7 @@ def _eval_mode(mode: str, queries: list[dict], graphs: dict) -> dict:
         if any(nid and ":" in nid and not nid.startswith(f"{jur}:") for nid in ids):
             leaks += 1
 
+        macro += len(relevant.intersection(ids[:3])) / max(1, len(relevant))
         rank_hit: int | None = None
         for idx, nid in enumerate(ids, start=1):
             if nid in relevant:
@@ -106,7 +107,10 @@ def _eval_mode(mode: str, queries: list[dict], graphs: dict) -> dict:
         "mode": mode,
         "status": "completed",
         "queries": len(queries),
-        "recall_at_1": round(r1 / n, 4),
+        "hit_at_1": round(r1 / n, 4),
+        "hit_at_3": round(r3 / n, 4),
+        "macro_recall_at_3": round(macro / n, 4),
+        "recall_at_1": round(r1 / n, 4),  # historical hit-rate aliases
         "recall_at_3": round(r3 / n, 4),
         "recall_at_5": round(r5 / n, 4),
         "mrr": round(rr_sum / n, 4),

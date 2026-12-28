@@ -1,0 +1,10 @@
+{
+  "jurisdiction": "india",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "dimensions": 384,
+  "vector_count": 1313,
+  "normalized": true,
+  "id_count": 1313,
+  "first_id": "india:ACA:1",
+  "last_id": "india:TPA:THE SCHEDULE"
+}

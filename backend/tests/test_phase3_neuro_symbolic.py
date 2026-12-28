@@ -211,11 +211,15 @@ def test_embed_texts_truncates_oversized_sections(monkeypatch):
     monkeypatch.setitem(sys.modules, "google", SimpleNamespace(genai=fake_genai))
     monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
     monkeypatch.setitem(sys.modules, "google.genai.types", fake_types)
-    monkeypatch.setenv("GEMINI_API_KEY", "dummy-key")
+    from app.provider_policy import request_scope
+    monkeypatch.setenv("DOCKET_ALLOW_CLOUD", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-embedding-test")
     monkeypatch.setenv("DOCKET_EMBEDDING_BACKEND", "gemini")
 
     huge = "A" * 12000
-    arr = faiss_index._embed_texts([huge, "short"], task_type="RETRIEVAL_DOCUMENT")
+    with request_scope(consent=True) as state:
+        arr = faiss_index._embed_texts([huge, "short"], task_type="RETRIEVAL_DOCUMENT")
+    assert state.attempts == 1
     assert arr is not None and arr.shape == (2, 4)
     assert captured_lengths[0] == 5500
     assert captured_lengths[1] == 5
