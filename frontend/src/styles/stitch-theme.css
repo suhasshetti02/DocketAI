@@ -1943,9 +1943,11 @@
     background: transparent !important;
     color: var(--ink-primary) !important;
     font-family: var(--font-sans);
-    font-size: 13.5px;
-    line-height: 1.48;
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 2px 0;
     outline: none;
+    min-height: 40px;
     max-height: 110px;
   }
 

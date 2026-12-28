@@ -683,7 +683,7 @@ export default function AskDocket({
             ref={input}
             rows={2}
             aria-label="Contract question"
-            placeholder="Ask about risks, another party's perspective, or compare both sides… (Enter to send)"
+            placeholder="Ask about risks, perspectives, or clauses…"
             maxLength={600}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
@@ -731,7 +731,7 @@ export default function AskDocket({
           <>
             <div className="st-ask-rail-head">
               <h3>Suggested questions</h3>
-              <span className="st-mono-sm st-muted">v{report.documentVersion?.slice(0, 8)}</span>
+              <span className="st-mono-sm st-muted">{suggestions.length}</span>
             </div>
             <div className="st-ask-suggestions">
               {suggestions.map((text) => (
@@ -743,7 +743,7 @@ export default function AskDocket({
           </>
         ) : (
           <details className="wb-accordion" style={{ marginBottom: 6 }}>
-            <summary>More prompt ideas ({suggestions.length}) · v{report.documentVersion?.slice(0, 8)}</summary>
+            <summary>More prompt ideas ({suggestions.length})</summary>
             <div className="st-ask-suggestions" style={{ padding: "8px 10px" }}>
               {suggestions.map((text) => (
                 <button type="button" className="st-suggest-card" disabled={pending} key={text} onClick={() => send(text)}>
