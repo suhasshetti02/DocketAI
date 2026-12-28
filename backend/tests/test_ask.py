@@ -229,3 +229,71 @@ def test_section_reference_matches_document_heading_not_segment_index(monkeypatc
     assert b2["sources"] and b2["sources"][0]["index"] == 2, b2["sources"]
     assert "No elevated risk rules triggered" in b2["answer"], b2["answer"]
     assert b2["routing"]["typoNormalized"] is False, b2["routing"]
+
+
+def test_local_embedder_supports_tokenizers_v1_compile(monkeypatch):
+    import numpy as np
+    from app.retrieval import local_embedder
+
+    class _FakeEncoding:
+        def __init__(self):
+            self.ids = [101, 2023, 102]
+            self.attention_mask = [1, 1, 1]
+
+    class _CompiledTokenizer:
+        def __init__(self):
+            self.calls = 0
+
+        def encode_batch(self, texts):
+            self.calls += 1
+            return [_FakeEncoding() for _ in texts]
+
+    class _V1TokenizerSpec:
+        def __init__(self, compiled):
+            self._compiled = compiled
+
+        def compile(self):
+            return self._compiled
+
+    class _FakeInput:
+        name = "input_ids"
+
+    class _FakeSession:
+        def get_inputs(self):
+            return [_FakeInput()]
+
+        def run(self, _, feeds):
+            b, seq = feeds["input_ids"].shape
+            return [np.ones((b, seq, 384), dtype=np.float32)]
+
+    compiled = _CompiledTokenizer()
+    spec = _V1TokenizerSpec(compiled)
+    assert not hasattr(spec, "encode_batch")
+
+    class _FakeTokenizerCls:
+        @staticmethod
+        def from_file(_path):
+            return spec
+
+    class _FakeOrt:
+        class GraphOptimizationLevel:
+            ORT_ENABLE_ALL = 99
+
+        class SessionOptions:
+            pass
+
+        @staticmethod
+        def InferenceSession(*args, **kwargs):
+            return _FakeSession()
+
+    monkeypatch.setattr(local_embedder, "_SESSION", None)
+    monkeypatch.setattr(local_embedder, "_TOKENIZER", None)
+    monkeypatch.setattr(local_embedder, "Tokenizer", _FakeTokenizerCls)
+    monkeypatch.setattr(local_embedder, "ort", _FakeOrt)
+    monkeypatch.setattr(local_embedder, "model_files_ready", lambda *a, **kw: (True, None))
+    local_embedder._QUERY_CACHE.clear()
+
+    vecs = local_embedder.embed_texts(["sample clause"], batch_size=8, use_cache=False)
+    assert vecs is not None and vecs.shape == (1, 384) and vecs.dtype == np.float32
+    assert np.isclose(np.linalg.norm(vecs[0]), 1.0, atol=1e-5)
+    assert compiled.calls == 1

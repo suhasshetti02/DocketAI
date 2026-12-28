@@ -82,6 +82,9 @@ def _ensure_loaded() -> bool:
         try:
             root = default_model_dir()
             tok = Tokenizer.from_file(str(root / "tokenizer.json"))
+            # Support tokenizers 1.0+ where encoding lives on CompiledTokenizer returned by .compile().
+            if not hasattr(tok, "encode_batch") and callable(getattr(tok, "compile", None)):
+                tok = tok.compile()
             opts = ort.SessionOptions()
             opts.intra_op_num_threads = int(os.getenv("DOCKET_ONNX_THREADS", "2"))
             opts.inter_op_num_threads = 1
