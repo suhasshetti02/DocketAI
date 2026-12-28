@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import threading
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -37,6 +38,7 @@ except Exception:  # pragma: no cover
 _SESSION = None
 _TOKENIZER = None
 _LOAD_ERROR: str | None = None
+_RUN_LOCK = threading.Lock()
 _QUERY_CACHE: OrderedDict[str, object] = OrderedDict()
 _LAST_EMBED_MS: float = 0.0
 _TOTAL_EMBED_MS: float = 0.0
@@ -156,17 +158,22 @@ def embed_texts(texts: list[str], *, batch_size: int = 32, use_cache: bool = Tru
         to_compute_keys.append(key)
 
     if to_compute_txt:
-        for start in range(0, len(to_compute_txt), batch_size):
-            batch = to_compute_txt[start : start + batch_size]
-            vecs = _encode_batch(batch)
-            for offset, vec in enumerate(vecs):
-                idx = to_compute_idx[start + offset]
-                results[idx] = vec
-                if use_cache:
-                    key = to_compute_keys[start + offset]
-                    if len(_QUERY_CACHE) >= _QUERY_CACHE_MAX:
-                        _QUERY_CACHE.popitem(last=False)
-                    _QUERY_CACHE[key] = vec
+        try:
+            with _RUN_LOCK:
+                for start in range(0, len(to_compute_txt), batch_size):
+                    batch = to_compute_txt[start : start + batch_size]
+                    vecs = _encode_batch(batch)
+                    for offset, vec in enumerate(vecs):
+                        idx = to_compute_idx[start + offset]
+                        results[idx] = vec
+                        if use_cache:
+                            key = to_compute_keys[start + offset]
+                            if len(_QUERY_CACHE) >= _QUERY_CACHE_MAX:
+                                _QUERY_CACHE.popitem(last=False)
+                            _QUERY_CACHE[key] = vec
+        except Exception as exc:
+            logger.warning("Local ONNX embedding failed: %s", type(exc).__name__)
+            return None
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     _LAST_EMBED_MS = elapsed_ms

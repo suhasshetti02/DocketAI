@@ -8,6 +8,7 @@ runtime (zero PyTorch, zero cloud calls, zero model downloads).
 from __future__ import annotations
 
 import difflib
+import logging
 import re
 import threading
 from collections import OrderedDict
@@ -16,6 +17,8 @@ from typing import Any
 import numpy as np
 
 from app.retrieval import local_embedder
+
+logger = logging.getLogger(__name__)
 
 # Compact domain vocabulary for safe fuzzy typo correction (words len >= 5).
 _TYPO_VOCAB = {
@@ -309,7 +312,11 @@ def _ensure_prototypes() -> bool:
             for ex in examples:
                 texts.append(ex)
                 labels.append(intent)
-        vecs = local_embedder.embed_texts(texts, batch_size=32, use_cache=True)
+        try:
+            vecs = local_embedder.embed_texts(texts, batch_size=8, use_cache=True)
+        except Exception as exc:
+            logger.warning("Ask Docket prototype embedding failed: %s", type(exc).__name__)
+            return False
         if vecs is None:
             return False
         _proto_labels = labels
@@ -321,10 +328,14 @@ def semantic_intent_scores(query: str) -> dict[str, float]:
     """Return max cosine similarity per intent prototype using local MiniLM ONNX."""
     if not _ensure_prototypes():
         return {}
-    q_vecs = local_embedder.embed_texts([query], batch_size=1, use_cache=True)
-    if q_vecs is None or _proto_matrix is None:
+    try:
+        q_vecs = local_embedder.embed_texts([query], batch_size=1, use_cache=True)
+        if q_vecs is None or _proto_matrix is None:
+            return {}
+        sims = (_proto_matrix @ q_vecs[0]).tolist()
+    except Exception as exc:
+        logger.warning("Ask Docket intent similarity failed: %s", type(exc).__name__)
         return {}
-    sims = (_proto_matrix @ q_vecs[0]).tolist()
     best: dict[str, float] = {}
     for label, score in zip(_proto_labels, sims):
         if label not in best or score > best[label]:
@@ -483,7 +494,11 @@ def get_doc_index(session_id: str | None, doc: dict[str, Any]) -> tuple[dict[str
         texts.append(f"{heading}. {flag_titles}. {body}".strip(" ."))
         row_indices.append(r["index"])
 
-    vecs = local_embedder.embed_texts(texts, batch_size=32, use_cache=False)
+    try:
+        vecs = local_embedder.embed_texts(texts, batch_size=8, use_cache=False)
+    except Exception as exc:
+        logger.warning("Ask Docket doc-index embedding failed: %s", type(exc).__name__)
+        return None, False
     if vecs is None:
         return None, False
 
@@ -608,12 +623,16 @@ def semantic_search_rows(
     """Rank contract clauses semantically against query using cached doc vectors."""
     if not doc_index:
         return []
-    q_vecs = local_embedder.embed_texts([query], batch_size=1, use_cache=True)
-    if q_vecs is None:
+    try:
+        q_vecs = local_embedder.embed_texts([query], batch_size=1, use_cache=True)
+        if q_vecs is None:
+            return []
+        vecs = doc_index["vectors"]
+        row_indices = doc_index["row_indices"]
+        sims = (vecs @ q_vecs[0]).tolist()
+    except Exception as exc:
+        logger.warning("Ask Docket semantic search failed: %s", type(exc).__name__)
         return []
-    vecs = doc_index["vectors"]
-    row_indices = doc_index["row_indices"]
-    sims = (vecs @ q_vecs[0]).tolist()
     hits = [
         (float(score), idx)
         for score, idx in zip(sims, row_indices)

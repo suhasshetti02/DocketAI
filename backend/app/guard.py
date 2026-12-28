@@ -1,11 +1,16 @@
 """Limit in-flight work, request bytes, and (in demo/configured mode) per-IP rate."""
 import asyncio
+import logging
 import os
+import traceback
 from collections import deque
+from pathlib import Path
 from time import monotonic
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from app import limits
+
+logger = logging.getLogger(__name__)
 
 
 def _rate_limit_per_min() -> int:
@@ -116,5 +121,11 @@ class RequestGuard:
                         await asyncio.gather(task, watcher, return_exceptions=True)
             except TimeoutError:
                 await reply(504, "Request timed out.")
-            except Exception:
+            except Exception as exc:
+                # Log only exception class, path, and code locations — never request bodies, text, or secrets.
+                frames = [
+                    f"{Path(f.filename).name}:{f.lineno}:{f.name}"
+                    for f in traceback.extract_tb(exc.__traceback__)[-5:]
+                ]
+                logger.error("RequestGuard unhandled %s on %s [%s]", type(exc).__name__, path, " > ".join(frames))
                 await reply(500, "Unable to process request.")

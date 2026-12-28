@@ -103,3 +103,66 @@ def test_evidence_bound_to_region_and_exact_text(review):
         service.remember(report)
         assert not ask("Evidence for clause 1")["evidence"]
         flag.update(original)
+
+
+def test_ask_survives_onnx_runtime_failure_in_public_demo(monkeypatch):
+    import secrets
+    from fastapi.testclient import TestClient
+    from app.api import ask_nlu
+    from app.demo_policy import DEMO_SAMPLES
+    from app.main import app
+    from app.retrieval import local_embedder
+
+    monkeypatch.setenv("DOCKET_ENV", "production")
+    monkeypatch.setenv("DOCKET_PUBLIC_DEMO", "1")
+    monkeypatch.setenv("DOCKET_ALLOW_CLOUD", "0")
+    monkeypatch.setenv("DOCKET_RATE_LIMIT_PER_MIN", "0")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    sess = secrets.token_hex(32)
+    hdrs = {"X-Docket-Session": sess}
+
+    r_check = client.post(
+        "/api/check",
+        data={"jurisdiction": "india", "domain": "nda_service", "party_role": "receiving_party"},
+        files={"file": ("sample_india_nda_onesided.txt", DEMO_SAMPLES["india_nda_onesided"].encode("utf-8"), "text/plain")},
+        headers=hdrs,
+    )
+    assert r_check.status_code == 200
+    rep = r_check.json()
+
+    # Force ONNX inference to fail on every call (initial request + retry)
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated onnxruntime failure")
+
+    monkeypatch.setattr(local_embedder, "_encode_batch", boom)
+    ask_nlu._proto_matrix = None
+    ask_nlu._proto_attempted = False
+    ask_nlu._doc_indexes.clear()
+    local_embedder._QUERY_CACHE.clear()
+
+    for _ in range(2):
+        r_ask = client.post(
+            "/api/ask",
+            json={
+                "documentId": rep["documentId"],
+                "documentVersion": rep["documentVersion"],
+                "question": "Explain Section 3 and how it affects me.",
+                "focus": [],
+                "history": [],
+                "activePerspective": None,
+            },
+            headers=hdrs,
+        )
+        assert r_ask.status_code == 200, r_ask.text
+        body = r_ask.json()
+        assert body["mode"] == "local" and body["answer"]
+
+    # Public demo safeguard remains enforced
+    r_block = client.post(
+        "/api/check",
+        data={"jurisdiction": "india", "domain": "nda_service"},
+        files={"file": ("private.txt", b"Arbitrary private agreement.", "text/plain")},
+        headers=hdrs,
+    )
+    assert r_block.status_code == 403 and "DEMO_SAMPLE_ONLY" in r_block.text
