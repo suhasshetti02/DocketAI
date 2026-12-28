@@ -9,6 +9,8 @@ from time import monotonic
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from app import limits
+from app.demo_policy import is_public_demo
+from app.evaluator_auth import evaluator_upload_bytes
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +75,15 @@ class RequestGuard:
         if not self._allow_ip(scope):
             return await reply(429, "Rate limit exceeded. Please wait a minute and retry.")
         path = scope["path"]
-        cap = {"/api/check": limits.UPLOAD + 65536, "/api/ask": 8192,
-               "/api/draft": 131072, "/api/redline": 1024**2}.get(path, 16 * 1024**2)
+        check_cap = (evaluator_upload_bytes() + 65536) if (is_public_demo() and headers.get("x-docket-evaluator")) else (limits.UPLOAD + 65536)
+        cap = {
+            "/api/check": check_cap,
+            "/api/ask": 8192,
+            "/api/draft": 131072,
+            "/api/redline": 1024**2,
+            "/api/evaluator/login": 2048,
+            "/api/evaluator/logout": 512,
+        }.get(path, 16 * 1024**2)
         length = headers.get("content-length", "0")
         if not length.isascii() or not length.isdecimal() or len(length) > 10 or int(length) > cap:
             return await reply(413, "Request too large.")

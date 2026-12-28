@@ -15,6 +15,14 @@ from app.api.routes_ask import expire_sessions, router as ask_router, session_ke
 from app.api.routes_check import router as check_router
 from app.api.routes_draft import router as draft_router
 from app.api.routes_redline import router as redline_router
+from app.evaluator_auth import (
+    clear_evaluator_sessions,
+    evaluator_authorized,
+    evaluator_token_hash,
+    hash_evaluator_token,
+    router as evaluator_router,
+    verify_evaluator_token,
+)
 from app.graph.build_dynamic_graph import InvalidStaticGraphError
 from app.guard import RequestGuard
 from app.provider_policy import request_scope
@@ -41,6 +49,7 @@ async def lifespan(application):
         with suppress(asyncio.CancelledError):
             await task
         expire_sessions(shutdown=True)
+        clear_evaluator_sessions()
         for logger, level in previous.items():
             logger.setLevel(level)
 
@@ -62,9 +71,15 @@ async def processing_policy(request: Request, call_next):
     with request_scope(consent) as state:
         key = request.headers.get("X-Docket-Session", "")
         token = session_key.set(key if re.fullmatch(r"[a-f0-9]{64}", key) else None)
+        raw_eval = request.headers.get("X-Docket-Evaluator")
+        eval_ok = verify_evaluator_token(raw_eval)
+        eval_token = evaluator_authorized.set(eval_ok)
+        eval_hash = evaluator_token_hash.set(hash_evaluator_token(raw_eval) if eval_ok else None)
         try:
             response = await call_next(request)
         finally:
+            evaluator_token_hash.reset(eval_hash)
+            evaluator_authorized.reset(eval_token)
             session_key.reset(token)
         if os.getenv("DOCKET_PROFILE") == "1":
             elapsed = (perf_counter() - start) * 1000
@@ -80,6 +95,7 @@ app.include_router(ask_router)
 app.include_router(check_router)
 app.include_router(draft_router)
 app.include_router(redline_router)
+app.include_router(evaluator_router)
 
 
 @app.exception_handler(InvalidStaticGraphError)
@@ -103,4 +119,4 @@ def ready():
 
 app.add_middleware(RequestGuard)
 app.add_middleware(CORSMiddleware, allow_origins=limits.ORIGINS, allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type", "X-Docket-Processing", "X-Docket-Session"])
+                   allow_headers=["Content-Type", "X-Docket-Processing", "X-Docket-Session", "X-Docket-Evaluator"])

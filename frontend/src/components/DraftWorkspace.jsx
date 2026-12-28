@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { generateDraft } from "../api/client";
 import {
   INTERVIEW_FIELDS,
@@ -37,6 +37,27 @@ const PARTY_NAMES = new Set(["party_a", "party_b", "landlord", "tenant"]);
 
 function PreviewField({ value, placeholder, recentlyChanged }) {
   const filled = Boolean(String(value ?? "").trim());
+  if (draftLocked) {
+    return (
+      <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="st-review-shell">
+        <div className="st-eval-lock" role="region" aria-label="Guided drafting locked">
+          <div className="st-eval-lock-title">Guided Drafting Requires Evaluator Access</div>
+          <p className="st-eval-lock-desc">
+            Custom contract assembly is disabled for anonymous public demo visitors.
+            {evaluatorConfigured
+              ? " Sign in with Evaluator Access to generate and audit custom agreements on the hosted backend."
+              : " Run DocketAI locally for unrestricted guided drafting."}
+          </p>
+          {evaluatorConfigured && onOpenEvaluatorModal && (
+            <button type="button" className="st-eval-pill" onClick={onOpenEvaluatorModal}>
+              Unlock Evaluator Access
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <span className={`dk-pv-val ${filled ? "is-filled" : "is-blank"} ${recentlyChanged ? "is-updated" : ""}`}>
       {filled ? String(value).trim() : placeholder}
@@ -44,7 +65,22 @@ function PreviewField({ value, placeholder, recentlyChanged }) {
   );
 }
 
-export default function DraftWorkspace({ onHealthHint, onNotify }) {
+export default function DraftWorkspace({
+  onHealthHint,
+  onNotify,
+  publicDemo = false,
+  evaluator = null,
+  evaluatorConfigured = false,
+  onOpenEvaluatorModal = null,
+}) {
+  const draftLocked = publicDemo && !evaluator?.authenticated;
+
+  useEffect(() => {
+    if (draftLocked) {
+      setOutput(null);
+      setError(null);
+    }
+  }, [draftLocked]);
   const [step, setStep] = useState(0);
   const [jurisdiction, setJurisdiction] = useState("india");
   const [domain, setDomain] = useState("nda_service");
@@ -257,7 +293,28 @@ export default function DraftWorkspace({ onHealthHint, onNotify }) {
         ? field.placeholder[jurisdiction] || ""
         : field.placeholder;
 
+    if (draftLocked) {
     return (
+      <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="st-review-shell">
+        <div className="st-eval-lock" role="region" aria-label="Guided drafting locked">
+          <div className="st-eval-lock-title">Guided Drafting Requires Evaluator Access</div>
+          <p className="st-eval-lock-desc">
+            Custom contract assembly is disabled for anonymous public demo visitors.
+            {evaluatorConfigured
+              ? " Sign in with Evaluator Access to generate and audit custom agreements on the hosted backend."
+              : " Run DocketAI locally for unrestricted guided drafting."}
+          </p>
+          {evaluatorConfigured && onOpenEvaluatorModal && (
+            <button type="button" className="st-eval-pill" onClick={onOpenEvaluatorModal}>
+              Unlock Evaluator Access
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
       <div className="control-group" key={field.name}>
         <label className="field-label" htmlFor={inputId}>
           {field.label}
@@ -306,7 +363,28 @@ export default function DraftWorkspace({ onHealthHint, onNotify }) {
   };
 
   if (loading) {
+    if (draftLocked) {
     return (
+      <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="st-review-shell">
+        <div className="st-eval-lock" role="region" aria-label="Guided drafting locked">
+          <div className="st-eval-lock-title">Guided Drafting Requires Evaluator Access</div>
+          <p className="st-eval-lock-desc">
+            Custom contract assembly is disabled for anonymous public demo visitors.
+            {evaluatorConfigured
+              ? " Sign in with Evaluator Access to generate and audit custom agreements on the hosted backend."
+              : " Run DocketAI locally for unrestricted guided drafting."}
+          </p>
+          {evaluatorConfigured && onOpenEvaluatorModal && (
+            <button type="button" className="st-eval-pill" onClick={onOpenEvaluatorModal}>
+              Unlock Evaluator Access
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
       <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="dk-center-stage">
         <AnalysisLoader
           title="Assembling draft & running audit"
@@ -323,7 +401,28 @@ export default function DraftWorkspace({ onHealthHint, onNotify }) {
       (output.report?.stages?.Performance?.length ?? 0) +
       (output.report?.stages?.Termination?.length ?? 0);
 
+    if (draftLocked) {
     return (
+      <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="st-review-shell">
+        <div className="st-eval-lock" role="region" aria-label="Guided drafting locked">
+          <div className="st-eval-lock-title">Guided Drafting Requires Evaluator Access</div>
+          <p className="st-eval-lock-desc">
+            Custom contract assembly is disabled for anonymous public demo visitors.
+            {evaluatorConfigured
+              ? " Sign in with Evaluator Access to generate and audit custom agreements on the hosted backend."
+              : " Run DocketAI locally for unrestricted guided drafting."}
+          </p>
+          {evaluatorConfigured && onOpenEvaluatorModal && (
+            <button type="button" className="st-eval-pill" onClick={onOpenEvaluatorModal}>
+              Unlock Evaluator Access
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
       <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="dk-report-stage">
         <div className="draft-results-stack">
           <div className="report-header">
@@ -434,6 +533,27 @@ export default function DraftWorkspace({ onHealthHint, onNotify }) {
     );
   }
 
+  if (draftLocked) {
+    return (
+      <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="st-review-shell">
+        <div className="st-eval-lock" role="region" aria-label="Guided drafting locked">
+          <div className="st-eval-lock-title">Guided Drafting Requires Evaluator Access</div>
+          <p className="st-eval-lock-desc">
+            Custom contract assembly is disabled for anonymous public demo visitors.
+            {evaluatorConfigured
+              ? " Sign in with Evaluator Access to generate and audit custom agreements on the hosted backend."
+              : " Run DocketAI locally for unrestricted guided drafting."}
+          </p>
+          {evaluatorConfigured && onOpenEvaluatorModal && (
+            <button type="button" className="st-eval-pill" onClick={onOpenEvaluatorModal}>
+              Unlock Evaluator Access
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="dk-draft-studio">
       <div className="dk-studio-head">
@@ -454,7 +574,28 @@ export default function DraftWorkspace({ onHealthHint, onNotify }) {
         {STEPS.map((s) => {
           const isActive = step === s.id;
           const isDone = step > s.id;
-          return (
+          if (draftLocked) {
+    return (
+      <div id="panel-draft" role="tabpanel" aria-labelledby="tab-draft" className="st-review-shell">
+        <div className="st-eval-lock" role="region" aria-label="Guided drafting locked">
+          <div className="st-eval-lock-title">Guided Drafting Requires Evaluator Access</div>
+          <p className="st-eval-lock-desc">
+            Custom contract assembly is disabled for anonymous public demo visitors.
+            {evaluatorConfigured
+              ? " Sign in with Evaluator Access to generate and audit custom agreements on the hosted backend."
+              : " Run DocketAI locally for unrestricted guided drafting."}
+          </p>
+          {evaluatorConfigured && onOpenEvaluatorModal && (
+            <button type="button" className="st-eval-pill" onClick={onOpenEvaluatorModal}>
+              Unlock Evaluator Access
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
             <li key={s.id}>
               <button
                 type="button"

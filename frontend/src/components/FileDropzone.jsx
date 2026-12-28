@@ -29,6 +29,7 @@ export default function FileDropzone({
   onValidationError,
   disabled = false,
   compact = false,
+  maxSizeMb = 15,
 }) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -49,9 +50,9 @@ export default function FileDropzone({
       );
       return;
     }
-    if (candidate.size > 15 * 1024 * 1024) {
+    if (candidate.size > maxSizeMb * 1024 * 1024) {
       onValidationError(
-        `The file "${candidate.name}" exceeds the 15 MB size limit.`
+        `The file "${candidate.name}" exceeds the ${maxSizeMb} MB size limit.`
       );
       return;
     }
@@ -114,7 +115,7 @@ export default function FileDropzone({
             {isDragging ? "Release to load contract" : <>Drop a contract here, or <span className="dk-link">browse files</span></>}
           </div>
           <div className="dk-drop-sub">
-            Selectable-text PDF, Word (.docx), or plain text (.txt) · up to 15 MB
+            Selectable-text PDF, Word (.docx), or plain text (.txt) · up to {maxSizeMb} MB
           </div>
         </div>
       ) : (

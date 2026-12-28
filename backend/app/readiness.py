@@ -10,6 +10,7 @@ from app.scoring.missing_clause_checker import load_checklist
 from app.drafting.clause_bank import load_clause_bank
 from app.llm.gemini_client import has_gemini_key
 from app.demo_policy import is_public_demo
+from app.evaluator_auth import is_evaluator_configured
 from app.provider_policy import cloud_available
 
 
@@ -67,5 +68,6 @@ def capabilities():
     configured = has_gemini_key()
     return dict(status="ok", ready=all(r["ready"] for r in regions.values()), regions=regions,
                 processingMode="local", publicDemo=is_public_demo(),
+                evaluatorConfigured=is_evaluator_configured(),
                 cloudAvailable=cloud_available() and configured,
                 providerConfigured=configured, providerVerified=False, providerStatus="unverified")

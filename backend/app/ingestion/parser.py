@@ -56,9 +56,10 @@ _PDF_BINARY_MARKERS = (
 )
 
 
-def validate_extracted_text(raw_text: str, source_kind: str = "document") -> str:
+def validate_extracted_text(raw_text: str, source_kind: str = "document", *, max_chars: int | None = None) -> str:
     """Reject empty, binary, PDF-internal, or unreadable extracted text."""
-    if len(raw_text or "") > limits.CHARS:
+    char_limit = max_chars if max_chars is not None else limits.CHARS
+    if len(raw_text or "") > char_limit:
         raise DocumentExtractionError("DOCUMENT_LIMIT", "Extracted text exceeds the character limit.")
     text = (raw_text or "").strip()
     if not text:
@@ -172,7 +173,7 @@ def _strip_running_margins(pages):
     return ["\n".join(row).strip() for row in lines]
 
 
-def parse_pdf(file_bytes: bytes) -> ParsedDocument:
+def parse_pdf(file_bytes: bytes, *, max_chars: int | None = None, max_pages: int | None = None) -> ParsedDocument:
     """Extract selectable page text strictly via PyMuPDF without binary byte fallbacks."""
     if not file_bytes or not file_bytes.strip():
         raise DocumentExtractionError(
@@ -203,8 +204,10 @@ def parse_pdf(file_bytes: bytes) -> ParsedDocument:
                 "This PDF is password-protected or encrypted. Remove encryption before uploading.",
             )
 
+        char_limit = max_chars if max_chars is not None else limits.CHARS
+        page_limit = max_pages if max_pages is not None else limits.PAGES
         page_count = len(pdf)
-        if page_count > limits.PAGES:
+        if page_count > page_limit:
             raise DocumentExtractionError("DOCUMENT_LIMIT", "PDF exceeds the page limit.")
         extracted_size = 0
         if page_count == 0:
@@ -227,7 +230,7 @@ def parse_pdf(file_bytes: bytes) -> ParsedDocument:
                 except (RuntimeError, ValueError):
                     scans.append(n)
                 extracted_size += len(selectable)
-                if extracted_size > limits.CHARS:
+                if extracted_size > char_limit:
                     raise DocumentExtractionError("DOCUMENT_LIMIT", "PDF exceeds the character limit.")
                 pages.append(selectable)
             parts, ranges, missing = [], [], []
@@ -252,7 +255,7 @@ def parse_pdf(file_bytes: bytes) -> ParsedDocument:
     finally:
         pdf.close()
 
-    validated = validate_extracted_text(raw, source_kind="PDF")
+    validated = validate_extracted_text(raw, source_kind="PDF", max_chars=max_chars)
     return ParsedDocument(
         raw_text=validated,
         page_count=page_count,
@@ -262,7 +265,7 @@ def parse_pdf(file_bytes: bytes) -> ParsedDocument:
     )
 
 
-def parse_docx(file_bytes: bytes) -> ParsedDocument:
+def parse_docx(file_bytes: bytes, *, max_chars: int | None = None) -> ParsedDocument:
     """Extract paragraph and table text strictly via python-docx without raw-byte fallbacks."""
     if not file_bytes or not file_bytes.strip():
         raise DocumentExtractionError(
@@ -322,7 +325,7 @@ def parse_docx(file_bytes: bytes) -> ParsedDocument:
             "No readable text was found inside the uploaded DOCX document.",
         )
 
-    validated = validate_extracted_text(raw, source_kind="DOCX")
+    validated = validate_extracted_text(raw, source_kind="DOCX", max_chars=max_chars)
     return ParsedDocument(
         raw_text=validated,
         page_count=None,
@@ -331,7 +334,13 @@ def parse_docx(file_bytes: bytes) -> ParsedDocument:
     )
 
 
-def parse_document(filename: str, file_bytes: bytes) -> ParsedDocument:
+def parse_document(
+    filename: str,
+    file_bytes: bytes,
+    *,
+    max_chars: int | None = None,
+    max_pages: int | None = None,
+) -> ParsedDocument:
     """Dispatch by extension and validate extracted prose quality."""
     if "." not in (filename or ""):
         raise DocumentExtractionError(
@@ -345,7 +354,7 @@ def parse_document(filename: str, file_bytes: bytes) -> ParsedDocument:
         encoding = "utf-16" if file_bytes.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
         with stage_timer("extract"):
             text = file_bytes.decode(encoding, errors="replace").replace("\r\n", "\n").strip()
-        validated = validate_extracted_text(text, source_kind="text")
+        validated = validate_extracted_text(text, source_kind="text", max_chars=max_chars)
         return ParsedDocument(
             raw_text=validated,
             page_count=None,
@@ -355,9 +364,11 @@ def parse_document(filename: str, file_bytes: bytes) -> ParsedDocument:
     if ext == "pdf":
         if file_bytes and b"%PDF-" not in file_bytes[:1024]:
             raise DocumentExtractionError("CORRUPTED_DOCUMENT", "Expected a PDF document.")
-        return parse_pdf(file_bytes)
+        return parse_pdf(file_bytes, max_chars=max_chars, max_pages=max_pages)
     if ext == "docx":
-        return parse_docx(file_bytes)
+        if file_bytes and not file_bytes.startswith(b"PK\x03\x04"):
+            raise DocumentExtractionError("CORRUPTED_DOCUMENT", "Expected a valid DOCX archive.")
+        return parse_docx(file_bytes, max_chars=max_chars)
     raise DocumentExtractionError(
         "UNSUPPORTED_FILE_TYPE",
         "Unsupported file type.",

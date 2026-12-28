@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { analyzeContract } from "../api/client";
 import {
   CONTRACT_TYPES,
@@ -13,7 +13,27 @@ import ErrorBanner from "./ErrorBanner";
 import FileDropzone from "./FileDropzone";
 import ReportWorkspace from "./ReportWorkspace";
 
-export default function CheckWorkspace({ onHealthHint, onNotify }) {
+export default function CheckWorkspace({
+  onHealthHint,
+  onNotify,
+  publicDemo = false,
+  evaluator = null,
+  evaluatorConfigured = false,
+  onOpenEvaluatorModal = null,
+}) {
+  const isEvalActive = Boolean(evaluator?.authenticated);
+  const uploadLocked = publicDemo && !isEvalActive;
+  const maxUploadMb = publicDemo ? (evaluator?.limits?.maxUploadMb || 3) : 15;
+  const maxPages = evaluator?.limits?.maxPages || 40;
+
+  useEffect(() => {
+    if (publicDemo && !isEvalActive) {
+      setFile(null);
+      setReport(null);
+      setAnalyzedFilename("");
+      setError(null);
+    }
+  }, [publicDemo, isEvalActive]);
   const [jurisdiction, setJurisdiction] = useState("india");
   const [domain, setDomain] = useState("nda_service");
   const [partyRole, setPartyRole] = useState("neutral");
@@ -209,30 +229,63 @@ export default function CheckWorkspace({ onHealthHint, onNotify }) {
         <div className="st-kicker">CONTRACT REVIEW WORKSPACE</div>
         <h1 className="st-page-title">Upload an agreement for local-first analysis</h1>
         <p className="st-page-sub">
-          Select jurisdiction, agreement type, and review perspective. DocketAI
-          extracts clauses locally using MiniLM ONNX, FAISS, BM25Plus, NetworkX,
-          and symbolic rules.
+          {publicDemo
+            ? isEvalActive
+              ? `Evaluator Mode active: upload PDF, DOCX, or TXT contracts (up to ${maxUploadMb} MB, ${maxPages} pages) or test the built-in samples on the hosted backend.`
+              : "Public Demo mode: analyze any of the three approved fictional sample contracts. Custom uploads require Evaluator Access."
+            : "Select jurisdiction, agreement type, and review perspective. DocketAI extracts clauses locally using MiniLM ONNX, FAISS, BM25Plus, NetworkX, and symbolic rules."}
         </p>
       </div>
 
       <div className="st-review-grid">
         <form className="st-review-main" onSubmit={handleAnalyze} noValidate>
           <div className="st-drop-surface">
-            <FileDropzone
-              file={file}
-              disabled={loading}
-              onSelectFile={(selected) => {
-                clearReport();
-                setFile(selected);
-                setError(null);
-              }}
-              onClearFile={() => {
-                clearReport();
-                setFile(null);
-                setError(null);
-              }}
-              onValidationError={(msg) => setError(msg)}
-            />
+            {uploadLocked ? (
+              <div className="st-eval-lock" role="region" aria-label="Custom uploads locked">
+                <div className="st-eval-lock-title">Custom Uploads Require Evaluator Access</div>
+                <p className="st-eval-lock-desc">
+                  Anonymous visitors can inspect the three built-in fictional sample contracts.
+                  {evaluatorConfigured
+                    ? " Sign in with Evaluator Access to upload custom PDF, DOCX, or TXT agreements."
+                    : " Run DocketAI locally for unrestricted file uploads."}
+                </p>
+                {evaluatorConfigured && onOpenEvaluatorModal && (
+                  <button
+                    type="button"
+                    className="st-eval-pill"
+                    onClick={onOpenEvaluatorModal}
+                  >
+                    Unlock Evaluator Access
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <FileDropzone
+                  file={file}
+                  disabled={loading}
+                  maxSizeMb={maxUploadMb}
+                  onSelectFile={(selected) => {
+                    clearReport();
+                    setFile(selected);
+                    setError(null);
+                  }}
+                  onClearFile={() => {
+                    clearReport();
+                    setFile(null);
+                    setError(null);
+                  }}
+                  onValidationError={(msg) => setError(msg)}
+                />
+                {publicDemo && isEvalActive && (
+                  <div className="st-eval-notice" role="note">
+                    <strong>Hosted Evaluator Processing:</strong> Uploaded contracts (PDF, DOCX, TXT · max{" "}
+                    {maxUploadMb} MB, {maxPages} pages) are processed in memory on the hosted backend and
+                    never stored. Do not upload confidential or client-privileged documents.
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           <div className="st-config-card">

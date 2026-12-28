@@ -32,3 +32,11 @@ services:
         value: "60"
       - key: DOCKET_ORIGINS
         sync: false # Set exact Vercel HTTPS origin, e.g. https://your-app.vercel.app
+      - key: DOCKET_EVALUATOR_PASSWORD
+        sync: false # Set a strong secret password in Render Dashboard for Evaluator Access
+      - key: DOCKET_EVALUATOR_TTL_MINUTES
+        value: "30"
+      - key: DOCKET_EVALUATOR_UPLOAD_MB
+        value: "3"
+      - key: DOCKET_EVALUATOR_MAX_PAGES
+        value: "40"

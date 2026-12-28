@@ -48,6 +48,9 @@ export default function Header({
   onToggleCloud = null,
   themePref = "system",
   onThemeChange = null,
+  evaluator = null,
+  onOpenEvaluatorModal = null,
+  onLogoutEvaluator = null,
 }) {
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const popRef = useRef(null);
@@ -155,6 +158,28 @@ export default function Header({
         )}
 
         <div className="dk-header-right st-header-right">
+          {mode !== "landing" && health.publicDemo && health.evaluatorConfigured && (
+            evaluator?.authenticated ? (
+              <button
+                type="button"
+                className="st-eval-pill is-active"
+                onClick={onLogoutEvaluator}
+                title="Evaluator session active — click to sign out"
+              >
+                Evaluator Active · Sign out
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="st-eval-pill"
+                onClick={onOpenEvaluatorModal}
+                title="Sign in with evaluator credentials for custom contract uploads"
+              >
+                Evaluator Access
+              </button>
+            )
+          )}
+
           {mode !== "landing" && (
             <div className="dk-privacy-wrap" ref={popRef}>
               <button

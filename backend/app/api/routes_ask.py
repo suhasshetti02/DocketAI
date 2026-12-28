@@ -22,7 +22,9 @@ from app.api.ask_nlu import (
     resolve_ordinal_target,
     semantic_search_rows,
 )
+from app.demo_policy import is_public_demo
 from app.drafting.redliner import _deterministic_rewrite, _family
+from app.evaluator_auth import current_evaluator_token_hash, is_evaluator_authorized
 from app.graph.build_dynamic_graph import related_clauses
 from app.llm.gemini_client import generate_json, is_gemini_enabled
 from app.provider_policy import cloud_authorized
@@ -171,12 +173,14 @@ def analysis_context(report: dict[str, Any], delta: dict[str, Any] | None = None
     return snapshot
 
 
-def remember(report: dict[str, Any], delta: dict[str, Any] | None = None) -> dict[str, Any]:
+def remember(report: dict[str, Any], delta: dict[str, Any] | None = None, *, evaluator_only: bool = False) -> dict[str, Any]:
     """The random browser-held capability never appears in report exports."""
     key = session_key.get()
     if not key:
         return report
     snapshot = analysis_context(report, delta)
+    snapshot["evaluatorOnly"] = bool(evaluator_only)
+    snapshot["evaluatorTokenHash"] = current_evaluator_token_hash() if evaluator_only else None
     data = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).encode()
     if len(data) > _BUDGET:
         report["askUnavailable"] = "This analysis exceeds the local conversation memory limit."
@@ -1319,6 +1323,9 @@ def ask(req: Question, response: Response):
     if not entry:
         raise HTTPException(410, "Analysis expired. Reanalyze the current document to ask questions.")
     doc = json.loads(entry[1])
+    if is_public_demo() and doc.get("evaluatorOnly"):
+        if not is_evaluator_authorized() or doc.get("evaluatorTokenHash") != current_evaluator_token_hash():
+            raise HTTPException(401, "EVALUATOR_SESSION_EXPIRED: Evaluator session expired. Sign in again to continue.")
     if req.documentId != doc["documentId"] or req.documentVersion != doc["documentVersion"]:
         raise HTTPException(409, "Document version changed. Return to the current analysis.")
     result = _answer(doc, req, session_id=key)

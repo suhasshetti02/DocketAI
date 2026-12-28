@@ -14,9 +14,18 @@ export const API_BASE_URL = resolvedApiBase;
 
 // Session-only preference. Each request still needs its own confirmation.
 let askForCloud = false;
+let evaluatorToken = null;
 
 export function setCloudPrompts(enabled) {
   askForCloud = enabled === true;
+}
+
+function evaluatorHeaders() {
+  return evaluatorToken ? { "X-Docket-Evaluator": evaluatorToken } : {};
+}
+
+export function clearEvaluatorSession() {
+  evaluatorToken = null;
 }
 
 const sessions = new WeakMap();
@@ -66,7 +75,19 @@ function formatApiError(status, detail) {
     return stripped || "Public demo mode accepts only the three approved fictional sample contracts.";
   }
   if (raw.startsWith("DEMO_RESTRICTED")) {
-    return stripped || "Custom contract drafting is disabled in public demo mode. Run DocketAI locally for full access.";
+    return stripped || "Custom contract drafting requires Evaluator Access in public demo mode.";
+  }
+  if (raw.startsWith("EVALUATOR_SESSION_EXPIRED")) {
+    return stripped || "Evaluator session expired. Sign in again with Evaluator Access to continue.";
+  }
+  if (raw.startsWith("EVALUATOR_AUTH_FAILED")) {
+    return stripped || "Invalid evaluator password.";
+  }
+  if (raw.startsWith("AUTH_RATE_LIMITED")) {
+    return stripped || "Too many failed attempts. Wait a few minutes and try again.";
+  }
+  if (raw.startsWith("EVALUATOR_UNCONFIGURED")) {
+    return stripped || "Evaluator access is not configured on this server.";
   }
   if (raw.startsWith("UNSUPPORTED_COMBINATION")) {
     return "This jurisdiction and contract type combination is not supported by the active backend.";
@@ -138,6 +159,10 @@ async function parseErrorResponse(res) {
   } catch {
     // Non-JSON server responses use the HTTP status.
   }
+  if (res.status === 401 && typeof detail === "string" && detail.startsWith("EVALUATOR_SESSION_EXPIRED")) {
+    evaluatorToken = null;
+    window.dispatchEvent(new CustomEvent("docket-evaluator-expired"));
+  }
   return new Error(formatApiError(res.status, detail));
 }
 
@@ -161,6 +186,7 @@ export async function checkHealth() {
       ok: data?.status === "ok",
       processingMode: data?.processingMode,
       publicDemo: data?.publicDemo === true,
+      evaluatorConfigured: data?.evaluatorConfigured === true,
       ready: data?.ready,
       regions: data?.regions,
       providerStatus: data?.providerStatus,
@@ -186,7 +212,7 @@ export async function analyzeContract({ jurisdiction, domain, partyRole = "neutr
   try {
     const res = await fetch(`${API_BASE_URL}/api/check`, {
       method: "POST",
-      headers: { ...processingHeaders(), "X-Docket-Session": session },
+      headers: { ...processingHeaders(), ...evaluatorHeaders(), "X-Docket-Session": session },
       body: form,
       signal: timed.signal,
     });
@@ -219,7 +245,7 @@ export async function generateDraft({ jurisdiction, domain, partyRole = "neutral
   try {
     const res = await fetch(`${API_BASE_URL}/api/draft`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...processingHeaders(), "X-Docket-Session": session },
+      headers: { "Content-Type": "application/json", ...processingHeaders(), ...evaluatorHeaders(), "X-Docket-Session": session },
       body: JSON.stringify({ jurisdiction, domain, party_role: partyRole, answers }),
       signal: timed.signal,
     });
@@ -254,7 +280,7 @@ async function postJson(path, payload, { signal, timeoutMs = REQUEST_TIMEOUT_MS,
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(asBlob ? {} : processingHeaders(path === "/api/ask")), ...(session ? { "X-Docket-Session": session } : {}) },
+      headers: { "Content-Type": "application/json", ...(asBlob ? {} : processingHeaders(path === "/api/ask")), ...evaluatorHeaders(), ...(session ? { "X-Docket-Session": session } : {}) },
       body: JSON.stringify(payload),
       signal: timed.signal,
     });
@@ -357,6 +383,48 @@ export function exportRedlineDocx({
     },
     { signal, label: "DOCX export", asBlob: true }
   );
+}
+
+export async function evaluatorLogin(password) {
+  const timed = buildTimedSignal(null, HEALTH_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/evaluator/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+      signal: timed.signal,
+    });
+    if (!res.ok) {
+      throw await parseErrorResponse(res);
+    }
+    const data = await res.json();
+    if (!data?.authenticated || typeof data?.token !== "string") {
+      throw new Error("Evaluator authentication failed.");
+    }
+    evaluatorToken = data.token;
+    return {
+      authenticated: true,
+      expiresInSeconds: data.expiresInSeconds,
+      limits: data.limits || { maxUploadMb: 3, maxPages: 40, maxChars: 250000, sessionTtlMinutes: 30 },
+    };
+  } finally {
+    timed.cleanup();
+  }
+}
+
+export async function evaluatorLogout() {
+  const token = evaluatorToken;
+  evaluatorToken = null;
+  if (!token) return { authenticated: false };
+  try {
+    await fetch(`${API_BASE_URL}/api/evaluator/logout`, {
+      method: "POST",
+      headers: { "X-Docket-Evaluator": token },
+    });
+  } catch {
+    // Token is already cleared client-side.
+  }
+  return { authenticated: false };
 }
 
 export function downloadRedlineDocx(blob, filename = REDLINE_DOCX_FILENAME) {

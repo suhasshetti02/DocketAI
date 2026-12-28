@@ -18,6 +18,7 @@ from app.config import (
     is_supported,
 )
 from app.demo_policy import is_approved_sample_clause, is_approved_sample_text, is_public_demo
+from app.evaluator_auth import is_evaluator_authorized
 from app.drafting.docx_redline_exporter import build_redlined_docx_bytes
 from app.drafting.redliner import (
     apply_redlines_to_text, generate_clause_redline, document_binding, material_changes, protected_terms,
@@ -110,7 +111,7 @@ def _pipeline_or_400(text: str, jur: str, dom: str, role: str):
 
 @router.post("/api/redline")
 async def redline_clause(req: RedlineRequest):
-    if is_public_demo() and not is_approved_sample_clause(req.clause_text):
+    if is_public_demo() and not is_evaluator_authorized() and not is_approved_sample_clause(req.clause_text):
         raise HTTPException(
             status_code=403,
             detail="DEMO_SAMPLE_ONLY: Redline suggestions in public demo mode are restricted to approved fictional samples.",
@@ -244,7 +245,8 @@ def _delta(old, new):
 
 @router.post("/api/reanalyze")
 async def reanalyze_contract(req: ReanalyzeRequest):
-    if is_public_demo() and not is_approved_sample_text(req.contract_text):
+    is_sample = is_approved_sample_text(req.contract_text)
+    if is_public_demo() and not is_evaluator_authorized() and not is_sample:
         raise HTTPException(
             status_code=403,
             detail="DEMO_SAMPLE_ONLY: Re-analysis in public demo mode is restricted to approved fictional samples.",
@@ -267,7 +269,11 @@ async def reanalyze_contract(req: ReanalyzeRequest):
     delta = _delta(original, _snapshot(after))
     return {
         "revisedText": revised_text,
-        "report": remember(serialize_report(after, jur, dom), delta),
+        "report": remember(
+            serialize_report(after, jur, dom),
+            delta,
+            evaluator_only=(is_public_demo() and is_evaluator_authorized() and not is_approved_sample_text(revised_text)),
+        ),
         "delta": delta,
         "revisionOutcomes": [{"revision": n, "clauseIndex": rev["clauseIndex"], "status": "applied"}
                              for n, rev in enumerate(req.accepted_revisions)],
@@ -276,7 +282,7 @@ async def reanalyze_contract(req: ReanalyzeRequest):
 
 @router.post("/api/export-redline-docx")
 async def export_redline_docx(req: ExportRedlineRequest):
-    if is_public_demo() and not is_approved_sample_text(req.contract_text):
+    if is_public_demo() and not is_evaluator_authorized() and not is_approved_sample_text(req.contract_text):
         raise HTTPException(
             status_code=403,
             detail="DEMO_SAMPLE_ONLY: DOCX export in public demo mode is restricted to approved fictional samples.",
