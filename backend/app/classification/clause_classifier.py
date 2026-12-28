@@ -367,8 +367,8 @@ class ClauseClassifier:
             ):
                 body_hits.append("Payment Terms")
 
-            # Use heading hits alongside body hits when text is an operative clause body.
-            ordered_labels = list(dict.fromkeys(heading_hits + body_hits))
+            # Body keywords determine the clause's actual subject; headings corroborate or provide fallback when body has no hits.
+            ordered_labels = list(dict.fromkeys(body_hits if body_hits else heading_hits))
 
             if ordered_labels:
                 primary = ordered_labels[0]
