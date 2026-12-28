@@ -1,3 +1,4 @@
+import os
 import secrets
 import fitz
 import pytest
@@ -57,8 +58,9 @@ def test_public_demo_evaluator_flow_and_limits(monkeypatch):
         )
         assert r_sample.status_code == 200
         sample_body = r_sample.json()
-        assert sample_body["executionTrace"]["embedding"]["active"] is True
-        assert sample_body["executionTrace"]["faiss"]["vectorCount"] == 1313
+        if os.getenv("DOCKET_EMBEDDING_BACKEND", "auto").lower() != "off":
+            assert sample_body["executionTrace"]["embedding"]["active"] is True
+            assert sample_body["executionTrace"]["faiss"]["vectorCount"] == 1313
         assert sample_body["llmEnabled"] is False
 
         r_sample_ask = client.post(
@@ -110,8 +112,9 @@ def test_public_demo_evaluator_flow_and_limits(monkeypatch):
         )
         assert r_custom.status_code == 200
         custom_body = r_custom.json()
-        assert custom_body["executionTrace"]["embedding"]["active"] is True
-        assert custom_body["executionTrace"]["faiss"]["vectorCount"] == 1313
+        if os.getenv("DOCKET_EMBEDDING_BACKEND", "auto").lower() != "off":
+            assert custom_body["executionTrace"]["embedding"]["active"] is True
+            assert custom_body["executionTrace"]["faiss"]["vectorCount"] == 1313
         assert custom_body["llmEnabled"] is False
 
         r_custom_ask = client.post(
@@ -228,4 +231,5 @@ def test_localhost_remains_unrestricted_without_evaluator(monkeypatch):
             data={"jurisdiction": "uk", "domain": "nda_service", "party_role": "service_provider"},
         )
         assert r.status_code == 200
-        assert r.json()["executionTrace"]["faiss"]["vectorCount"] == 1233
+        if os.getenv("DOCKET_EMBEDDING_BACKEND", "auto").lower() != "off":
+            assert r.json()["executionTrace"]["faiss"]["vectorCount"] == 1233
