@@ -129,9 +129,15 @@ def normalize_question(raw: str) -> tuple[str, bool]:
         low = core.lower()
         repl = _COMMON_INFORMAL.get(low)
         if repl is None and len(low) >= 5 and low not in _TYPO_VOCAB and low.isalpha():
-            hits = difflib.get_close_matches(low, _TYPO_VOCAB, n=1, cutoff=0.84)
-            if hits and hits[0] != low:
-                repl = hits[0]
+            # Preserve valid regular inflections of known vocabulary words (e.g. "affects", "explains").
+            is_inflection = any(
+                low.endswith(suf) and low[:-len(suf)] in _TYPO_VOCAB
+                for suf in ("s", "es", "ed", "ing")
+            )
+            if not is_inflection:
+                hits = difflib.get_close_matches(low, _TYPO_VOCAB, n=1, cutoff=0.84)
+                if hits and hits[0] != low:
+                    repl = hits[0]
         if repl:
             changed = True
             out_tokens.append(pre + repl + post)
@@ -261,7 +267,7 @@ _RULE_ROUTES: list[tuple[str, str]] = [
     ("mandatory", r"obligations?|responsib\w*|duties|must|shall|required|owe"),
     ("payment", r"pay\w*|fees?|amounts?|money|costs?|rent\b|deposit|invoices?|financial|how much|charge\w*|price|billing"),
     ("unfair", r"unfair|one[- ]sided|bias\w*|asymmetric|imbalanc\w*|lopsided|favor\w* the other|favour\w* the other|skewed|harsh"),
-    ("exposure", r"affect me|my exposure|my risk|bad for me|hurt me|am i protected|am i safe|on my side|my downside|personal exposure"),
+    ("exposure", r"affects? me|my exposure|my risk|bad for me|hurt me|am i protected|am i safe|on my side|my downside|personal exposure"),
     ("deadline", r"deadlines?|notice|when|due|how long|time limits?|days?\b"),
     ("risk", r"risks?|risky|dangerous|exposure|flagged|worr(?:y|ied|ies)|watch out|careful|concern\w*|red flags?|alarm\w*|scary|trouble|problem\w*|issue\w*|worst|biggest issue|look out"),
     ("summary", r"summar\w*|overview|key terms|main points|tldr|tl;dr|gist|what is this (?:contract|agreement)|brief me"),

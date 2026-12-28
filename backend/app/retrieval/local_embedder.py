@@ -10,6 +10,7 @@ import logging
 import os
 import threading
 import time
+import traceback
 from collections import OrderedDict
 from pathlib import Path
 
@@ -71,30 +72,33 @@ def _ensure_loaded() -> bool:
     global _SESSION, _TOKENIZER, _LOAD_ERROR
     if _SESSION is not None and _TOKENIZER is not None:
         return True
-    ready, reason = model_files_ready()
-    if not ready:
-        _LOAD_ERROR = reason
-        return False
-    try:
-        root = default_model_dir()
-        tok = Tokenizer.from_file(str(root / "tokenizer.json"))
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = int(os.getenv("DOCKET_ONNX_THREADS", "2"))
-        opts.inter_op_num_threads = 1
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        sess = ort.InferenceSession(
-            str(root / "model.onnx"),
-            sess_options=opts,
-            providers=["CPUExecutionProvider"],
-        )
-        _TOKENIZER = tok
-        _SESSION = sess
-        _LOAD_ERROR = None
-        return True
-    except Exception as exc:
-        _LOAD_ERROR = f"Failed to load local ONNX model: {type(exc).__name__}"
-        logger.warning(_LOAD_ERROR)
-        return False
+    with _RUN_LOCK:
+        if _SESSION is not None and _TOKENIZER is not None:
+            return True
+        ready, reason = model_files_ready()
+        if not ready:
+            _LOAD_ERROR = reason
+            return False
+        try:
+            root = default_model_dir()
+            tok = Tokenizer.from_file(str(root / "tokenizer.json"))
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = int(os.getenv("DOCKET_ONNX_THREADS", "2"))
+            opts.inter_op_num_threads = 1
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            sess = ort.InferenceSession(
+                str(root / "model.onnx"),
+                sess_options=opts,
+                providers=["CPUExecutionProvider"],
+            )
+            _TOKENIZER = tok
+            _SESSION = sess
+            _LOAD_ERROR = None
+            return True
+        except Exception as exc:
+            _LOAD_ERROR = f"Failed to load local ONNX model: {type(exc).__name__}"
+            logger.warning(_LOAD_ERROR)
+            return False
 
 
 def _l2_normalize(arr):
@@ -172,7 +176,10 @@ def embed_texts(texts: list[str], *, batch_size: int = 32, use_cache: bool = Tru
                                 _QUERY_CACHE.popitem(last=False)
                             _QUERY_CACHE[key] = vec
         except Exception as exc:
-            logger.warning("Local ONNX embedding failed: %s", type(exc).__name__)
+            attr = f" attr={exc.name}" if isinstance(exc, AttributeError) and getattr(exc, "name", None) else ""
+            tb = traceback.extract_tb(exc.__traceback__)
+            loc = f" at {Path(tb[-1].filename).name}:{tb[-1].lineno}:{tb[-1].name}" if tb else ""
+            logger.warning("Local ONNX embedding failed: %s%s%s", type(exc).__name__, attr, loc)
             return None
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0

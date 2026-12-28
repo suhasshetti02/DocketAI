@@ -166,3 +166,66 @@ def test_ask_survives_onnx_runtime_failure_in_public_demo(monkeypatch):
         headers=hdrs,
     )
     assert r_block.status_code == 403 and "DEMO_SAMPLE_ONLY" in r_block.text
+
+
+def test_section_reference_matches_document_heading_not_segment_index(monkeypatch):
+    import secrets
+    from fastapi.testclient import TestClient
+    from app.demo_policy import DEMO_SAMPLES
+    from app.main import app
+
+    monkeypatch.setenv("DOCKET_PUBLIC_DEMO", "1")
+    monkeypatch.setenv("DOCKET_ALLOW_CLOUD", "0")
+    monkeypatch.setenv("DOCKET_RATE_LIMIT_PER_MIN", "0")
+
+    client = TestClient(app)
+    sess = secrets.token_hex(32)
+    hdrs = {"X-Docket-Session": sess}
+
+    r_check = client.post(
+        "/api/check",
+        data={"jurisdiction": "india", "domain": "nda_service", "party_role": "receiving_party"},
+        files={"file": ("sample_india_nda_onesided.txt", DEMO_SAMPLES["india_nda_onesided"].encode("utf-8"), "text/plain")},
+        headers=hdrs,
+    )
+    assert r_check.status_code == 200
+    rep = r_check.json()
+
+    # Section 3 is index 3 (index 0 is the unnumbered title/location banner)
+    r3 = client.post(
+        "/api/ask",
+        json={
+            "documentId": rep["documentId"],
+            "documentVersion": rep["documentVersion"],
+            "question": "Explain Section 3 and how it affects me.",
+            "focus": [],
+            "history": [],
+            "activePerspective": None,
+        },
+        headers=hdrs,
+    )
+    assert r3.status_code == 200, r3.text
+    b3 = r3.json()
+    assert b3["sources"] and b3["sources"][0]["index"] == 3, b3["sources"]
+    assert "public information" in b3["sources"][0]["quote"].lower()
+    assert "Section 3" in b3["answer"] and "HIGH" in b3["answer"], b3["answer"]
+    assert b3["routing"]["typoNormalized"] is False, b3["routing"]
+
+    # Section 2 is index 2 (low risk) — must cite Section 2 and NOT claim elevated exposure
+    r2 = client.post(
+        "/api/ask",
+        json={
+            "documentId": rep["documentId"],
+            "documentVersion": rep["documentVersion"],
+            "question": "Explain Section 2 and how it affects me.",
+            "focus": [],
+            "history": [],
+            "activePerspective": None,
+        },
+        headers=hdrs,
+    )
+    assert r2.status_code == 200, r2.text
+    b2 = r2.json()
+    assert b2["sources"] and b2["sources"][0]["index"] == 2, b2["sources"]
+    assert "No elevated risk rules triggered" in b2["answer"], b2["answer"]
+    assert b2["routing"]["typoNormalized"] is False, b2["routing"]

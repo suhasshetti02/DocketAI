@@ -628,6 +628,27 @@ _INJECTION_RE = re.compile(
 )
 
 
+def _resolve_section_indices(raw_numbers: list[int], rows: list[dict[str, Any]]) -> list[int]:
+    """
+    Resolve user-referenced numbers like 'Section 3' or 'Clause 3' against original
+    document section headings first (skipping unnumbered title/header banners).
+    Fall back to internal 1-based position (n - 1) only when no heading matches.
+    """
+    by_doc_num: dict[int, list[int]] = {}
+    for r in rows:
+        heading = (r.get("heading") or "").strip()
+        m = re.match(r"^(?:(?:section|clause|article)\s+)?(\d+)\b", heading, re.IGNORECASE)
+        if m:
+            by_doc_num.setdefault(int(m.group(1)), []).append(r["index"])
+    resolved: list[int] = []
+    for n in raw_numbers:
+        if n in by_doc_num:
+            resolved.extend(by_doc_num[n])
+        else:
+            resolved.append(n - 1)
+    return list(dict.fromkeys(resolved))[:4]
+
+
 def _clause_label(row: dict[str, Any]) -> str:
     heading = (row.get("heading") or "").strip()
     m = re.match(r"^(?:section|clause)?\s*(\d+(?:\.\d+)*)\b[.)\s:-]*(.*)$", heading, re.IGNORECASE)
@@ -839,12 +860,12 @@ def _answer(doc: dict[str, Any], req: Question, session_id: str | None = None) -
                 prior_focus = list(turn.focus)
                 break
 
-    numbers = [int(v) - 1 for v in re.findall(r"\b(?:clause|section)\s*#?(\d{1,6})\b", q)]
+    raw_numbers = [int(v) for v in re.findall(r"\b(?:clause|section)\s*#?(\d{1,6})\b", q)]
     ordinal_target = resolve_ordinal_target(q, prior_focus)
     is_follow = is_pronoun_followup(q) or ordinal_target is not None
 
-    if numbers:
-        scope = list(dict.fromkeys(numbers))[:4]
+    if raw_numbers:
+        scope = _resolve_section_indices(raw_numbers, rows)
     elif ordinal_target is not None:
         scope = [ordinal_target]
     elif is_follow and prior_focus:
@@ -1123,6 +1144,15 @@ def _answer(doc: dict[str, Any], req: Question, session_id: str | None = None) -
             return result
         scored_rows.sort(key=lambda t: t[0])
         top = scored_rows[:4]
+        top_elev = [t for t in top if t[2] and t[2][0].get("baseSeverity") in ({"high"} if want_high_only else {"high", "medium"})]
+        if scope and not top_elev:
+            row = selected[0]
+            result["answer"] = f"No elevated risk rules triggered on {_clause_label(row)}."
+            if row.get("flags"):
+                result["items"].append(_build_item(row, row["flags"][0], party_role=effective_role))
+            _attach_sources(result, [row])
+            result["followUps"] = _contextual_followups(intent, doc, result["focus"])
+            return result
         if scope and len(top) == 1 and top[0][2] and top[0][2][0].get("baseSeverity") in {"high", "medium"}:
             f0 = top[0][2][0]
             result["answer"] = f"{_clause_label(top[0][1])} is flagged {str(f0['baseSeverity']).upper()}: {f0['title']}."
